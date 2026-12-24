@@ -1,31 +1,13 @@
 ---
 name: laravel-sail-and-tests
-description: 'Laravel/Sail команды и тестовый workflow: Artisan/Composer/Bun, Pest/PHPUnit version awareness, targeted tests и verification. Активируй при запуске команд или написании/изменении тестов.'
+description: 'Команды и проверка Laravel: project runner, Artisan, Composer, Bun, Pest/PHPUnit, static analysis, formatter и PAO. Активируй для запуска, разработки и review тестов.'
 ---
 
-# Skill: Laravel — Sail, Commands & Tests
+# Команды и тесты Laravel
 
-**Версия:** 2026-10-04
+## 1) Выбор runner
 
-## Когда использовать
-
-- Нужно запускать Artisan/Composer/Bun через Laravel Sail.
-- Пишешь, исправляешь или ревьюишь Pest/PHPUnit tests.
-- Нужно выбрать минимальный verification workflow после изменения backend-кода.
-
-## 1) Среда выполнения
-
-Если проект использует Laravel Sail, PHP/Artisan/Composer-команды запускаем через него:
-
-```bash
-./vendor/bin/sail artisan <command>
-./vendor/bin/sail composer <command>
-./vendor/bin/sail bun <command>
-```
-
-Не подменяй существующий project runner на `docker compose exec` или host PHP без причины. Если проект не использует Sail, следуй его локальным командам.
-
-Нельзя заявлять, что команда была выполнена или тест прошёл, если нет реального вывода.
+Сначала проверь AGENTS, Makefile, justfile, Composer scripts и CI. Используй принятую команду `make`, `just` или Composer script, когда она есть. Иначе сохраняй предусмотренный runner Sail, Docker, CI или host. Не меняй контейнер на локальный PHP ради удобства. Для примеров ниже выбери команды по проекту и версии, например `./vendor/bin/sail artisan <command>` в Sail или `php artisan <command>` на host.
 
 ## 2) Version-aware Pest / PHPUnit
 
@@ -37,7 +19,7 @@ description: 'Laravel/Sail команды и тестовый workflow: Artisan/
 4. Не используй deprecated API, если установленная версия предоставляет поддерживаемую замену.
 5. Если IDE или static analyzer показывает `undefined method`, неправильную сигнатуру или deprecation — это незавершённая работа, даже если runtime-test случайно проходит.
 
-Если в проекте установлен `pestphp/pest-plugin-agent`, используй его skill/workflow для быстрых behavioural probes, когда это уместно.
+Если установлен `pestphp/pest-plugin-agent`, используй его skill/workflow для поведенческих probes по применимости. PAO обрабатывает вывод команд, а плагин отвечает за сценарии взаимодействия.
 
 ## 3) Запуск тестов
 
@@ -49,7 +31,7 @@ description: 'Laravel/Sail команды и тестовый workflow: Artisan/
 ./vendor/bin/sail artisan test --compact
 ```
 
-Полный suite нужен после локального зелёного результата или когда project gate явно этого требует.
+Примеры выше для проекта с Sail. Для host runner используй предусмотренный `vendor/bin/pest` или `vendor/bin/phpunit`, например `vendor/bin/phpunit tests/Feature/UserTest.php`. При изменении теста проверь содержательность assertions, включая ошибки и побочные эффекты. Полный suite запускай после узкого прогона, когда его требует проектный gate.
 
 Не добавляй `--parallel` по умолчанию. Используй его только если проект уже настроен для parallel testing или это явно подтверждено локальными командами/конфигурацией.
 
@@ -73,7 +55,7 @@ description: 'Laravel/Sail команды и тестовый workflow: Artisan/
 Для backend-изменения нормальный порядок:
 
 1. affected test / narrow filter;
-2. static analysis изменённых PHP-файлов, если настроен;
+2. static analysis изменённого PHP-кода и тестов, если настроен. Укажи исключённые пути.
 3. formatter/linter project command;
 4. broader project gate (`make check`, `make do-anal`, full suite и т.п.) — если он принят в репозитории.
 
@@ -89,3 +71,7 @@ description: 'Laravel/Sail команды и тестовый workflow: Artisan/
 ./vendor/bin/sail bun run dev
 ./vendor/bin/sail bun run build
 ```
+
+## 7) Вывод через PAO
+
+Используй PAO, если он установлен, уместен в локальном workflow и сохраняет диагностику и exit status. Проверь активацию и формат вывода команды. Установка и автоматическое включение PAO не входят в запуск проверок. В контейнере проверь, что нужная переменная дошла до PHP-процесса. Используй `PAO_FORCE=1` для отдельного запуска только если это требуется установленной версии и детектор не сработал. Если нужен полный вывод, в поддерживающей версии можно поставить `PAO_DISABLE=1` только для повторного прогона. Сохраняй exit status, путь, строку, сообщение и диагностику сбоя. Если сокращённый вывод скрывает детали, возьми полный вывод штатным способом и не фильтруй его повторно. Это относится также к deprecations и причинам падения static analysis.

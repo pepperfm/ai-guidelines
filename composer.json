@@ -4,7 +4,7 @@
   "type": "library",
   "license": "MIT",
   "require": {
-    "php": "^8.3",
+    "php": "^8.4",
     "laravel/prompts": "^0.3"
   },
   "autoload": {
@@ -15,5 +15,9 @@
   "bin": [
     "bin/pfm-guidelines"
   ],
-  "minimum-stability": "stable"
+  "minimum-stability": "stable",
+  "require-dev": {
+    "laravel/framework": "^13.0",
+    "laravel/boost": "^2.10"
+  }
 }

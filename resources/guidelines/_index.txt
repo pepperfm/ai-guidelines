@@ -3,4 +3,5 @@
 # but are intentionally excluded from the generated package guideline.
 _core/core.md
 laravel/core.md
+laravel/macros.md
 nuxt-ui/core.md

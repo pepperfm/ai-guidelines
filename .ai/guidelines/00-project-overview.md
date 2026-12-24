@@ -4,7 +4,7 @@
 
 ## Tech Stack
 
-- PHP 8.3+
+- PHP 8.4+
 - `laravel/prompts` for CLI interaction
 - no database or web runtime
 
@@ -35,4 +35,4 @@ php bin/pfm-guidelines list
 php bin/pfm-guidelines sync --dry-run --no-interaction --presets=laravel
 ```
 
-There is currently no automated test suite; syntax-check modified PHP files and validate the generated Boost guideline before merging.
+Run `php scripts/check-guidelines.php` for source, generator and CLI checks. Pass a trusted Laravel/Boost `vendor/autoload.php` for full YAML validation and integration fixtures.

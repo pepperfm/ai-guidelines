@@ -20,6 +20,7 @@ final class Skills
         'laravel' => [
             'laravel-sail-and-tests',
             'laravel-php-style',
+            'laravel-queues',
         ],
     ];
 
@@ -34,11 +35,6 @@ final class Skills
             foreach (self::BY_PRESET[$presetId] ?? [] as $skill) {
                 $skills[] = $skill;
             }
-        }
-
-        // Optional skill: only if macros are enabled.
-        if ($config->laravelMacros && in_array('laravel', $config->presets, true)) {
-            $skills[] = 'laravel-array-macros';
         }
 
         return array_values(array_unique($skills));

@@ -116,12 +116,6 @@ final class Application
         /** @var array<int, string> $presets */
         $presets = Presets::filterValid($presets);
 
-        $laravelMacrosDefault = self::boolOpt($opts, 'laravel_macros') ?? false;
-        $laravelMacros = in_array('laravel', $presets, true) && confirm(
-                label: 'Публиковать файл laravel/macros.md?',
-                default: $laravelMacrosDefault,
-            );
-
         $layout = select(
             label: 'Как раскладывать файлы в .ai/guidelines?',
             options: [
@@ -175,7 +169,6 @@ final class Application
             layout: (string) $layout,
             target: $target,
             presets: $presets,
-            laravelMacros: $laravelMacros,
             skills: $skills,
             skillsTarget: $skillsTarget,
         );
@@ -220,7 +213,6 @@ final class Application
         $mode = isset($opts['mode']) ? (string) $opts['mode'] : null;
         $layout = isset($opts['layout']) ? (string) $opts['layout'] : null;
         $target = isset($opts['target']) ? (string) $opts['target'] : null;
-        $laravelMacros = self::boolOpt($opts, 'laravel_macros');
         $skills = self::boolOpt($opts, 'skills');
         $skillsTarget = isset($opts['skills_target']) ? (string) $opts['skills_target'] : null;
 
@@ -246,7 +238,6 @@ final class Application
                 layout: $layout ?? 'flat-numbered',
                 target: $target ?? '.ai/guidelines',
                 presets: $presetsFromFlags,
-                laravelMacros: $laravelMacros ?? false,
                 skills: $skills ?? true,
                 skillsTarget: $skillsTarget ?? '.ai/skills',
             );
@@ -271,9 +262,6 @@ final class Application
             }
             if ($target !== null) {
                 $config->target = $target;
-            }
-            if ($laravelMacros !== null) {
-                $config->laravelMacros = $laravelMacros;
             }
             if ($skills !== null) {
                 $config->skills = $skills;
@@ -386,7 +374,6 @@ Options (init/sync):
   --mode=symlink|copy
   --layout=flat-numbered|folders
   --target=.ai/guidelines
-  --laravel-macros
   --skills[=true|false]
   --skills-target=.ai/skills
   --config=.pfm-guidelines.json
@@ -432,7 +419,7 @@ TXT;
             if (str_starts_with($arg, '--')) {
                 $k = substr($arg, 2);
 
-                if (in_array($k, ['force', 'dry-run', 'no-interaction', 'help', 'write-config', 'boost-update', 'laravel-macros'], true)) {
+                if (in_array($k, ['force', 'dry-run', 'no-interaction', 'help', 'write-config', 'boost-update'], true)) {
                     $opts[str_replace('-', '_', $k)] = true;
                     continue;
                 }

@@ -1,108 +1,65 @@
 {{-- AUTO-GENERATED FILE. DO NOT EDIT DIRECTLY. --}}
 {{-- This file is generated from markdown sources in resources/guidelines/**/*.md --}}
 {{-- Run: php scripts/build-boost-guidelines.php --}}
-{{-- Checksum: f3f6f8b53760131889518f650b6e3d0dca614531 --}}
+{{-- Checksum: 35fc29408abe0ceaba77698cdf5e139c1a2b77d2 --}}
 @verbatim
 <!-- BEGIN: _core/core.md -->
 
-# Core — Agent Guidelines
+# Общие правила работы
 
-**Версия:** 2026-10-04
-
-Этот guideline намеренно короткий. В always-on контексте должны оставаться только стабильные правила; подробные workflow и style-конвенции живут в skills.
-
-## 1) Источники правды
-
-Приоритет для технических решений:
-
-1. текущий код и конфигурация репозитория;
-2. lock-файлы и реально установленные зависимости (`composer.lock`, `package.json` / lockfile, `vendor/`, `node_modules/`, если доступны);
-3. project tools / MCP и version-aware documentation;
-4. официальная документация нужной версии;
-5. память модели — только как fallback.
-
-Перед использованием version-sensitive API сначала определи установленную версию. Не переноси синтаксис между major-версиями по памяти.
-
-Если guideline или skill ссылается на путь/класс, которого больше нет, не считай ссылку архитектурной истиной: найди актуальную реализацию в репозитории и продолжай от неё.
-
-## 2) Skills и контекст
-
-- Не загружай все skills заранее. Обычно достаточно 1–3 навыков, релевантных текущей задаче.
-- Project-local rules/skills имеют приоритет над shared package guidance.
-- Guideline отвечает на вопрос «какие инварианты соблюдать», skill — «как выполнять конкретный workflow».
-- Большие справочники API не копируем в guidelines: для них используем MCP / version-aware docs.
-
-## 3) Изменения кода
-
-- Перед изменением посмотри соседний код и существующие паттерны проекта.
-- Не добавляй abstraction/dependency только ради «чистоты», если текущей задаче она не нужна.
-- Не ослабляй тесты ради зелёного прогона: не удаляй проверки, не заменяй их бессодержательными assertions и не suppress-ь реальные ошибки без объяснимой причины.
-- Не используй deprecated API, если в установленной версии есть поддерживаемая замена.
-
-## 4) Проверка результата
-
-- Сначала запускай самый узкий релевантный check/test, затем более широкий gate, если он нужен проекту.
-- Если проект уже имеет lint/static-analysis/test команды, используй их вместо одноразовых verification scripts.
-- Нельзя утверждать, что тесты, анализ или команды прошли, если это не подтверждено реальным выводом.
+- В рамках задачи установи локальный контракт по применимым `AGENTS.md`/`AGENTS.override.md`, правилам, навыкам, архитектуре, formatter, test runner, lock и соседнему коду. Явные локальные соглашения важнее shared defaults. Стиль и архитектурные предпочтения заполняют пробелы. Сохраняй пользовательские правки.
+- Сохраняй публичные контракты, типы, права, валидацию, бизнес-инварианты, транзакции, эффекты и проверки. При противоречии требований выясни контракт. Не ослабляй защиту или анализ. Меняй только необходимое.
+- Для API и deprecations сверяй установленную версию и документацию или MCP. Применяй библиотеку и её навык в их области. Установка библиотеки и discovery навыка независимы.
+- Читай нужные диапазоны, весь файл — для понимания контракта. Переиспользуй актуальный контекст и восстанови нужное после сжатия, смены сессии или изменения файлов.
+- Перед правкой и review открывай применимые справочники. Прогони узкий тест, затем gate проекта. Сохраняй полную диагностику и код выхода за сокращённым выводом. Сообщай результат и причины пропусков.
 
 <!-- END: _core/core.md -->
+@endverbatim
+@verbatim
 
 ---
 
 <!-- BEGIN: laravel/core.md -->
 
-# Laravel — Shared Guidelines (Lite)
+# Laravel
 
-**Версия:** 2026-10-04
+Подключай навык перед соответствующей правкой или проверкой.
 
-Этот файл содержит только always-on правила. Детали PHP/Laravel style и workflow команд/тестов вынесены в skills.
+- `laravel-php-style` — PHP backend, включая тесты и review. Выбери справочники по типу изменения.
+- `laravel-sail-and-tests` — команды, runner проекта, разработка и запуск тестов, статический анализ и проверки.
+- `laravel-queues` — jobs, dispatch, scheduler, retries, Horizon, заметные фоновые эффекты и восстановление.
 
-## Skills
-
-Подключай по необходимости:
-
-- `laravel-php-style` — PHP/Laravel style, data access, Eloquent, requests, HTTP/errors, enums и naming.
-- `laravel-sail-and-tests` — Sail/Artisan/Composer/Bun, Pest/PHPUnit, targeted test runs и verification.
-- `laravel-array-macros` — только если проект использует `pepperfm/macros-for-laravel` и задача касается `Arr::*` macros.
-
-## Version-aware Laravel
-
-- Версии PHP, Laravel, Pest, PHPUnit и Laravel ecosystem packages определяй из текущего проекта (`composer.lock`, Boost application info), а не из памяти модели.
-- Если доступен Laravel Boost MCP / `search-docs`, используй его первым для Laravel ecosystem.
-- Для API стороннего Composer-пакета при сомнении сверяй установленную версию и локальный `vendor/`; документация должна соответствовать этой версии.
-- Если IDE/static analyzer помечает вызов как deprecated или undefined, исправь вызов на API установленной версии. Не suppress-ь предупреждение только ради прохождения проверки.
-- Не копируй в проект API-примеры из другого major Laravel/Pest/PHPUnit без проверки совместимости.
-
-## Project conventions
-
-- Сначала следуй локальному коду и project-local rules; shared guideline не должен переопределять осознанную архитектуру конкретного приложения.
-- Для backend-изменений загрузи `laravel-php-style`, вместо того чтобы держать подробный style guide в always-on контексте.
-- Для команд и тестов загрузи `laravel-sail-and-tests`; там находятся правила запуска и проверки.
+Для зависящих от версии вопросов о Laravel и его экосистеме используй Boost `search-docs`, если он доступен. Определи версии по lock или установленному коду и дай поиску достаточный контекст с первого запроса. Для текстовых правок поиск нужен только при изменении технического утверждения.
 
 <!-- END: laravel/core.md -->
+@endverbatim
+@if(isset($assist) && $assist->hasPackage('pepperfm/macros-for-laravel'))
+@verbatim
+
+---
+
+<!-- BEGIN: laravel/macros.md -->
+
+# Laravel Macros
+
+Для массивов, коллекций, cache/config и soft-cast предпочитай эквивалентный зарегистрированный макрос ручному cast/trim/fallback. Сверь `laravel-array-macros` или пакет в vendor. Сохраняй strict validation, missing/null/invalid и профиль. Следуй локальному контракту.
+
+<!-- END: laravel/macros.md -->
+@endverbatim
+@endif
+@if(! isset($assist) || ! method_exists($assist, 'hasPackage') || $assist->hasPackage('@nuxt/ui'))
+@verbatim
 
 ---
 
 <!-- BEGIN: nuxt-ui/core.md -->
 
-# Nuxt UI — Minimal Integration Guidelines
+# Nuxt UI с Inertia и Vite
 
-**Версия:** 2026-10-04
+Если проект использует `@nuxt/ui` с Vue, Inertia и Vite, сохраняй действующую схему интеграции и корневой `UApp`. Перед изменением проверь регистрацию компонентов, Vite и провайдеры в коде. Пока маршруты обслуживает Inertia, сохраняй её навигацию. Nuxt runtime, `nuxt.config.ts` и `vue-router` добавляй только при отдельной архитектурной необходимости.
 
-Этот preset намеренно не содержит локального справочника компонентов и не устанавливает Nuxt UI skills. API Nuxt UI меняется достаточно быстро, поэтому props/slots/examples нужно брать из актуального MCP или официальной документации установленной версии.
-
-## Source of truth
-
-- Сначала определи установленную версию `@nuxt/ui` из package manager lockfile.
-- Для component API, props, slots и examples используй Nuxt UI MCP / официальные version-matching docs, а не память модели.
-- Не поддерживай локальные копии больших фрагментов Nuxt UI docs в этом пакете.
-
-## Laravel + Inertia invariants
-
-- Если проект использует Nuxt UI в Vue/Vite + Inertia режиме, сохраняй существующую integration-схему проекта; не добавляй `nuxt.config.ts` или Nuxt runtime без явной причины.
-- Не добавляй `vue-router`, если навигацией управляет Inertia.
-- Корневой UI provider (`UApp`) и текущую настройку Vite/Nuxt UI считай частью project contract и проверяй по реальному коду перед изменением.
-- Предпочитай компоненты Nuxt UI самописным заменам там, где библиотека уже предоставляет подходящий компонент.
+Используй подходящие компоненты Nuxt UI. Версию `@nuxt/ui` определи по lock или установленному пакету. Props, slots и примеры сверяй с Nuxt UI MCP или официальной документацией этой версии.
 
 <!-- END: nuxt-ui/core.md -->
 @endverbatim
+@endif

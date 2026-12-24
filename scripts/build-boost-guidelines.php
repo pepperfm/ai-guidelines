@@ -25,6 +25,7 @@ declare(strict_types=1);
  *   # comments are allowed
  *   _core/core.md
  *   laravel/core.md
+ *   laravel/macros.md
  *   nuxt-ui/core.md
  */
 
@@ -158,11 +159,17 @@ final class BuildBoostGuidelines
     private function compile(string $src, array $mdFiles): string
     {
         $chunks = [];
+        $conditions = [
+            'laravel/macros.md' => 'isset($assist) && $assist->hasPackage(\'pepperfm/macros-for-laravel\')',
+            'nuxt-ui/core.md' => '! isset($assist) || ! method_exists($assist, \'hasPackage\') || $assist->hasPackage(\'@nuxt/ui\')',
+        ];
+        $previousConditions = [];
+        $hasUnconditionalSource = false;
 
         foreach ($mdFiles as $relPath) {
             $abs = $src . '/' . $relPath;
             if (!is_file($abs)) {
-                fwrite(STDERR, "[build-boost-guidelines] Missing source: {$relPath}\n");
+                fwrite(STDERR, "[build-boost-guidelines] Missing source: $relPath\n");
                 continue;
             }
 
@@ -171,14 +178,31 @@ final class BuildBoostGuidelines
             $content = rtrim($content);
 
             if (str_contains($content, '@endverbatim')) {
-                fwrite(STDERR, "[build-boost-guidelines] ERROR: {$relPath} contains '@endverbatim' which breaks compilation.\n");
+                fwrite(STDERR, "[build-boost-guidelines] ERROR: $relPath contains '@endverbatim' which breaks compilation.\n");
                 exit(2);
             }
 
-            $chunks[] = "<!-- BEGIN: {$relPath} -->\n\n{$content}\n\n<!-- END: {$relPath} -->";
+            $section = "<!-- BEGIN: $relPath -->\n\n$content\n\n<!-- END: $relPath -->";
+            $chunk = "@verbatim\n$section\n@endverbatim";
+            if ($hasUnconditionalSource) {
+                $chunk = "@verbatim\n\n---\n\n$section\n@endverbatim";
+            } elseif ($previousConditions !== []) {
+                // Custom indexes can start with one or more conditional sections.
+                $previous = implode(' || ', $previousConditions);
+                $chunk = "@if($previous)\n@verbatim\n\n---\n\n@endverbatim\n@endif\n$chunk";
+            }
+
+            $condition = $conditions[$relPath] ?? null;
+            if ($condition === null) {
+                $hasUnconditionalSource = true;
+            } else {
+                $chunk = "@if($condition)\n$chunk\n@endif";
+                $previousConditions[] = "($condition)";
+            }
+            $chunks[] = $chunk;
         }
 
-        $body = implode("\n\n---\n\n", $chunks);
+        $body = implode("\n", $chunks);
 
         // Stable checksum so the generated file only changes when content changes.
         $checksum = sha1($body);
@@ -187,16 +211,11 @@ final class BuildBoostGuidelines
             '{{-- AUTO-GENERATED FILE. DO NOT EDIT DIRECTLY. --}}',
             '{{-- This file is generated from markdown sources in resources/guidelines/**/*.md --}}',
             '{{-- Run: php scripts/build-boost-guidelines.php --}}',
-            "{{-- Checksum: {$checksum} --}}",
+            "{{-- Checksum: $checksum --}}",
             '',
         ]);
 
-        // Wrap the entire markdown into a single verbatim block so Blade never tries
-        // to interpret any accidental directives (e.g. lines starting with '@').
-        $out = $header
-            . "@verbatim\n"
-            . $body
-            . "\n@endverbatim\n";
+        $out = $header . $body . "\n";
 
         return $this->normalizeNewlines($out);
     }

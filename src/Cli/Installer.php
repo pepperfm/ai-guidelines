@@ -25,7 +25,9 @@ final readonly class Installer
         $packageBase = Paths::packageBase();
         $resourceBase = $packageBase . DIRECTORY_SEPARATOR . 'resources' . DIRECTORY_SEPARATOR . 'guidelines';
 
-        $this->ensureDir($targetBase, $result);
+        if (!$this->ensureDir($targetBase, $result)) {
+            return $result;
+        }
 
         $coreSrc = $resourceBase . DIRECTORY_SEPARATOR . '_core' . DIRECTORY_SEPARATOR . 'core.md';
 
@@ -34,7 +36,6 @@ final readonly class Installer
                 ? $targetBase . DIRECTORY_SEPARATOR . '01-core.md'
                 : $targetBase . DIRECTORY_SEPARATOR . '_core' . DIRECTORY_SEPARATOR . 'core.md';
 
-            $this->ensureDir(dirname($coreDst), $result);
             $this->linkOrCopy($config, $coreSrc, $coreDst, $result);
         }
 
@@ -49,20 +50,13 @@ final readonly class Installer
             if ($config->isFlat()) {
                 $dst = $targetBase . DIRECTORY_SEPARATOR . Presets::flatFileName($presetId);
                 $this->linkOrCopy($config, $src, $dst, $result);
-                if ($presetId === 'laravel') {
-                    $this->installLaravelMacros($config, $resourceBase, $targetBase, null, $result);
-                }
                 continue;
             }
 
             $dstDir = $targetBase . DIRECTORY_SEPARATOR . $presetId;
             $dst = $dstDir . DIRECTORY_SEPARATOR . 'core.md';
 
-            $this->ensureDir($dstDir, $result);
             $this->linkOrCopy($config, $src, $dst, $result);
-            if ($presetId === 'laravel') {
-                $this->installLaravelMacros($config, $resourceBase, $targetBase, $dstDir, $result);
-            }
         }
 
         if ($config->skills) {
@@ -71,32 +65,6 @@ final readonly class Installer
 
         return $result;
     }
-
-    private function installLaravelMacros(
-        Config $config,
-        string $resourceBase,
-        string $targetBase,
-        ?string $dstDir,
-        InstallResult $result
-    ): void {
-        if (!$config->laravelMacros) {
-            return;
-        }
-
-        $macrosSrc = $resourceBase . DIRECTORY_SEPARATOR . 'laravel' . DIRECTORY_SEPARATOR . 'macros.md';
-        if (!is_file($macrosSrc)) {
-            $result->addError("Preset 'laravel' macros: source not found: $macrosSrc");
-            return;
-        }
-
-        $macrosDst = $config->isFlat()
-            ? $targetBase . DIRECTORY_SEPARATOR . Presets::laravelMacrosFlatFileName()
-            : (($dstDir ?? $targetBase . DIRECTORY_SEPARATOR . 'laravel') . DIRECTORY_SEPARATOR . 'macros.md');
-
-        $this->ensureDir(dirname($macrosDst), $result);
-        $this->linkOrCopy($config, $macrosSrc, $macrosDst, $result);
-    }
-
 
     private function installSkills(Config $config, string $packageBase, InstallResult $result): void
     {
@@ -111,13 +79,14 @@ final readonly class Installer
                 ? $config->skillsTarget
                 : ($this->projectRoot . DIRECTORY_SEPARATOR . $config->skillsTarget),
         );
-        $this->ensureDir($skillsTargetBase, $result);
+        if (!$this->ensureDir($skillsTargetBase, $result)) {
+            return;
+        }
 
         // Optional: index/readme for humans.
         $readmeSrc = $skillsResourceBase . DIRECTORY_SEPARATOR . 'README.md';
         if (is_file($readmeSrc)) {
             $readmeDst = $skillsTargetBase . DIRECTORY_SEPARATOR . 'README.md';
-            $this->ensureDir(dirname($readmeDst), $result);
             $this->linkOrCopy($config, $readmeSrc, $readmeDst, $result);
         }
 
@@ -137,7 +106,9 @@ final readonly class Installer
 
     private function installTree(Config $config, string $srcDir, string $dstDir, InstallResult $result): void
     {
-        $this->ensureDir($dstDir, $result);
+        if (!$this->ensureDir($dstDir, $result)) {
+            return;
+        }
 
         $iterator = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($srcDir, \FilesystemIterator::SKIP_DOTS),
@@ -150,55 +121,81 @@ final readonly class Installer
             $dstPath = $dstDir . DIRECTORY_SEPARATOR . $rel;
 
             if ($item->isDir()) {
-                $this->ensureDir($dstPath, $result);
                 continue;
             }
 
-            $this->ensureDir(dirname($dstPath), $result);
             $this->linkOrCopy($config, $srcPath, $dstPath, $result);
         }
     }
 
-    private function ensureDir(string $dir, InstallResult $result): void
+    private function ensureDir(string $dir, InstallResult $result): bool
     {
+        $parent = $dir;
+        while ($parent !== $this->projectRoot) {
+            if (is_link($parent)) {
+                $result->addError("Installation directory is a symlink: $parent");
+                return false;
+            }
+
+            if (file_exists($parent) && !is_dir($parent)) {
+                $result->addError("Installation directory is blocked by a file: $parent");
+                return false;
+            }
+
+            $next = dirname($parent);
+            if ($next === $parent) {
+                break;
+            }
+            $parent = $next;
+        }
+
         if (is_dir($dir)) {
-            return;
+            return true;
         }
 
         if ($this->dryRun) {
             $result->addAction("[dry-run] mkdir -p $dir");
-            return;
+            return true;
         }
 
         if (@mkdir($dir, 0777, true) === false && !is_dir($dir)) {
             $result->addError("Failed to create directory: $dir");
-            return;
+            return false;
         }
 
         $result->addAction("mkdir -p $dir");
+        return true;
     }
 
     private function linkOrCopy(Config $config, string $src, string $dst, InstallResult $result): void
     {
-        if (is_link($dst) && !file_exists($dst)) {
-            $this->remove($dst, $result);
-        } elseif (file_exists($dst) || is_link($dst)) {
+        if (!$this->ensureDir(dirname($dst), $result)) {
+            return;
+        }
+
+        if (is_link($dst) || file_exists($dst)) {
             if (!$this->force && $this->isAlreadyCorrect($config, $src, $dst)) {
                 $result->addSkipped($dst . ' (already up to date)');
                 return;
             }
 
-            if (!$this->force) {
+            if (!$this->force && !$this->isLegacyGuidelineLink($src, $dst)) {
                 $result->addSkipped($dst . ' (exists, use --force to overwrite)');
                 return;
             }
 
-            $this->remove($dst, $result);
+            if (!$this->remove($dst, $result)) {
+                return;
+            }
         }
 
         if ($config->isSymlink()) {
-            $this->createSymlink($src, $dst, $result);
-            if (is_link($dst)) {
+            if ($this->createSymlink($src, $dst, $result)) {
+                return;
+            }
+
+            if (file_exists($dst) || is_link($dst)) {
+                $result->addError("Destination appeared during installation: $dst");
                 return;
             }
 
@@ -208,31 +205,45 @@ final readonly class Installer
         $this->copyFile($src, $dst, $result);
     }
 
-    private function createSymlink(string $src, string $dst, InstallResult $result): void
+    private function isLegacyGuidelineLink(string $src, string $dst): bool
     {
-        $dstDir = dirname($dst);
-        $relative = Paths::relative($dstDir, $src);
+        if (!is_link($dst) || file_exists($dst)) {
+            return false;
+        }
+
+        $resources = Paths::packageBase() . DIRECTORY_SEPARATOR . 'resources' . DIRECTORY_SEPARATOR;
+        $guidelines = $resources . 'guidelines' . DIRECTORY_SEPARATOR;
+        if (!str_starts_with($src, $guidelines)) {
+            return false;
+        }
+
+        $legacy = $resources . 'boost' . DIRECTORY_SEPARATOR . 'guidelines' . DIRECTORY_SEPARATOR
+            . substr($src, strlen($guidelines));
+        $link = readlink($dst);
+
+        return $link === $legacy || $link === Paths::relative(dirname($dst), $legacy);
+    }
+
+    private function createSymlink(string $src, string $dst, InstallResult $result): bool
+    {
+        $relative = Paths::relative(dirname($dst), $src);
 
         if ($this->dryRun) {
             $result->addAction("[dry-run] symlink $relative -> $dst");
-            return;
+            return true;
         }
 
-        @symlink($relative, $dst);
-
-        if (is_link($dst)) {
+        if (@symlink($relative, $dst)) {
             $result->addAction("symlink $relative -> $dst");
-            return;
+            return true;
         }
 
-        @symlink($src, $dst);
-
-        if (is_link($dst)) {
+        if (@symlink($src, $dst)) {
             $result->addAction("symlink $src -> $dst");
-            return;
+            return true;
         }
 
-        $result->addWarning("Unable to create symlink for $dst (src: $src)");
+        return false;
     }
 
     private function copyFile(string $src, string $dst, InstallResult $result): void
@@ -250,42 +261,32 @@ final readonly class Installer
         $result->addAction("copy $src -> $dst");
     }
 
-    private function remove(string $path, InstallResult $result): void
+    private function remove(string $path, InstallResult $result): bool
     {
+        if (!is_link($path) && !is_file($path)) {
+            $result->addError("Cannot remove '$path' (not a file/symlink).");
+            return false;
+        }
+
         if ($this->dryRun) {
             $result->addAction("[dry-run] rm $path");
-            return;
+            return true;
         }
 
-        if (is_link($path) || is_file($path)) {
-            if (@unlink($path) === false) {
-                $result->addError("Failed to remove file: $path");
-                return;
-            }
-
-            $result->addAction("rm $path");
-            return;
+        if (@unlink($path) === false) {
+            $result->addError("Failed to remove file: $path");
+            return false;
         }
 
-        $result->addError("Cannot remove '$path' (not a file/symlink).");
+        $result->addAction("rm $path");
+        return true;
     }
 
     private function isAlreadyCorrect(Config $config, string $src, string $dst): bool
     {
         if ($config->isSymlink() && is_link($dst)) {
-            $link = readlink($dst);
-            if ($link === false) {
-                return false;
-            }
-
-            $dstDir = dirname($dst);
-            $resolved = $link;
-
-            if (!str_starts_with($link, DIRECTORY_SEPARATOR) && !preg_match('~^[A-Za-z]:[\\\\/]~', $link)) {
-                $resolved = Paths::normalize($dstDir . DIRECTORY_SEPARATOR . $link);
-            }
-
-            return Paths::normalize($resolved) === Paths::normalize($src);
+            $resolved = realpath($dst);
+            return $resolved !== false && $resolved === realpath($src);
         }
 
         if (is_file($dst) && is_file($src)) {

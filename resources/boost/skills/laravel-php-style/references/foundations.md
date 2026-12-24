@@ -2,7 +2,9 @@
 
 ## `declare(strict_types=1);`
 
-Каждый PHP-файл начинается так:
+Для нового файла следуй режиму типизации проекта. При смене режима в существующем файле отдельно проверяй поведение вызовов.
+
+Когда принят strict mode, начало PHP-файла выглядит так:
 
 ```php
 <?php
@@ -20,11 +22,11 @@ namespace App\...;
 ## Namespace / структура
 
 - PSR-4 (`App\Http\Controllers\...`, `App\Services`, `App\Models`, ...).
-- Один публичный класс на файл.
+- Один публичный класс на файл по умолчанию.
 
 ## Project helpers
 
-В проекте доступны:
+Сначала проверь, какие из этих helpers определены проектом или его зависимостями:
 
 ```php
 user(?string $guard = null): ?\Illuminate\Contracts\Auth\Authenticatable
@@ -33,7 +35,7 @@ valueOrDefault(mixed $value = null, mixed $default = null, ...$args): mixed
 db(?string $connection = null): \Illuminate\Database\ConnectionInterface
 ```
 
-Правила:
+Если соответствующий helper доступен и обладает нужной семантикой:
 - вместо `auth($guard)->user()` предпочитай `user($guard)`;
 - для компактных ветвлений в выражениях используй `when(...)`;
 - для "значение или дефолт" используй `valueOrDefault(...)`;
@@ -41,7 +43,7 @@ db(?string $connection = null): \Illuminate\Database\ConnectionInterface
 
 ## FQCN и короткие имена классов
 
-Длинные имена классов из namespace выносить в `use`, в том числе если vendor-класс нужен только в одной сигнатуре. В исполняемом коде использовать короткое имя; коллизии разрешать осмысленным alias или сохранением FQCN. PHPDoc может сохранять FQCN.
+Если проект не установил иной стиль, длинные имена классов из namespace выноси в `use`, в том числе для одной сигнатуры. В исполняемом коде использовать короткое имя; коллизии разрешать осмысленным alias или сохранением FQCN. PHPDoc может сохранять FQCN.
 
 ```php
 use Illuminate\Contracts\Support\Responsable;
@@ -82,31 +84,31 @@ try {
 
 Если у Laravel есть helper, по умолчанию используем его:
 
-| Facade style | Default helper style |
-|---|---|
-| `Auth::user()` / `Auth::guard()` | `user()` или `auth()->user()` / `auth()` |
-| `Auth::check()` | `auth()->check()` |
-| `DB::table('users')` | `db()->table('users')` |
-| `DB::transaction(fn () => ...)` | `db()->transaction(fn () => ...)` |
-| `Str::of('text')` / `Str::...` | `str('text')` / `str()->...` |
-| `Str::uuid()` / `Str::random()` | `str()->uuid()` / `str()->random()` |
-| `Cache::get('k')` / `Cache::put()` | `cache()->get('k')` / `cache()->put()` |
-| `Log::info('msg')` | `logger()->info('msg')` |
-| `Response::json(...)` | `response()->json(...)` |
-| `Redirect::to(...)` / `route()` | `redirect()->to(...)` / `redirect()->route()` |
-| `Event::dispatch(new ...)` | `event(new ...)` |
-| `Bus::dispatch(new ...)` | `dispatch(new ...)` |
-| `Session::get()/put()` | `session()->get()/put()` |
-| `App::make(Foo::class)` | `app(Foo::class)` |
-| `URL::to(...)` | `url(...)` |
+| Facade style | Default helper style                                            |
+|---|-----------------------------------------------------------------|
+| `Auth::user()` / `Auth::guard()` | `auth()->user()` / `auth()` либо проверенный проектный `user()` |
+| `Auth::check()` | `auth()->check()`                                               |
+| `DB::table('users')` | `db()->table('users')`, если `db()` доступен                    |
+| `DB::transaction(fn () => ...)` | `db()->transaction(fn () => ...)`, если `db()` доступен         |
+| `Str::of('text')` / `Str::...` | `str('text')` / `str()->...`                                    |
+| `Str::uuid()` / `Str::random()` | `str()->uuid()` / `str()->random()`                             |
+| `Cache::get('k')` / `Cache::put()` | `cache('k')` / `cache()->put()`                                 |
+| `Log::info('msg')` | `logger()->info('msg')`                                         |
+| `Response::json(...)` | `response()->json(...)`                                         |
+| `Redirect::to(...)` / `route()` | `redirect()->to(...)` / `to_route()`                            |
+| `Event::dispatch(new ...)` | `event(new ...)`                                                |
+| `Bus::dispatch(new ...)` | `dispatch(new ...)`                                             |
+| `Session::get()/put()` | `session()->get()/put()`                                        |
+| `App::make(Foo::class)` | `app(Foo::class)`                                               |
+| `URL::to(...)` | `url(...)`                                                      |
 
-Там, где helper-а нет (например, часть `Storage::`), facade допустим.
+Там, где эквивалентного helper нет, оставляй подходящий facade или внедрённую зависимость. Проверяй guard, connection, транзакцию и обработку ошибок.
 
 ## Imports
 
-Группировка по namespace и роли, а не глобальная алфавитная сортировка.
+Следуй порядку проекта и formatter. Если они не задают порядок, используй описанную здесь группировку по namespace и роли.
 
-- Импорт родительского класса из `extends` — первый среди всех `use`, независимо от его namespace. Это исключение имеет приоритет над остальными правилами.
+- Импорт родительского класса из `extends` — первый среди всех `use`, независимо от его namespace. Это исключение относится к группировке ниже.
 - Далее сохранять крупные блоки: Laravel/framework (`Illuminate`, `Laravel`, при необходимости `Symfony`), сторонние пакеты, классы приложения `App`.
 - Внутри `App` держать цельные группы по непосредственному namespace: `App\Data`, `App\Enums`, `App\Services`, `App\Events` и т. п. Порядок этих обычных групп свободный: и `Data → Enums → Services`, и `Enums → Services → Data` допустимы. При локальной правке сохранять существующий порядок, а не навязывать новый.
 - Нижняя часть блока приложения фиксирована: после обычных групп идут контракты, интерфейсы и абстракции проекта; последними — `App\Models`. Родительский класс, вынесенный первым, сюда повторно не помещать. Ориентироваться на объявление и роль класса, а не только на наличие слова `Contract` в имени или каталоге.
@@ -131,3 +133,9 @@ use App\Models\User;
 ```
 
 При добавлении ещё одного `App\Services\Billing\...` он должен попасть рядом с `PaymentService`, а не после `User`. Последняя проверка перед завершением правки: новый импорт находится внутри своей группы, обычные группы не разорваны, контракты и модели сохраняют нижние позиции.
+
+## Наследование и типы
+
+- В наследуемой фабрике согласуй `: static`, `new static(...)` и `static::...` с контрактом конструкторов потомков. В `final`-классе обычно подходит `self` и `new self(...)`. `self` сохраняет значение для намеренно фиксированного поведения и констант.
+- Типы замыканий бери из вызывающего API. `Eloquent\Builder`, `Query\Builder` и relation различаются.
+- Если анализатор неверно понимает PHPDoc установленной зависимости, уточняй доказанный тип через существующий `stubFiles`. При обновлении зависимости пересмотри stub. Отсутствующие методы и реальные ошибки таким способом не подавляй.

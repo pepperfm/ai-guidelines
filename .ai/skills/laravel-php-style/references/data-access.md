@@ -1,0 +1,1 @@
+../../../../resources/boost/skills/laravel-php-style/references/data-access.md

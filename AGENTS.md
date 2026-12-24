@@ -37,7 +37,7 @@ Nuxt UI skills are intentionally not shipped. Keep only minimal integration inva
 
 ## Coding style
 
-- PHP 8.3+, `declare(strict_types=1);`.
+- PHP 8.4+, `declare(strict_types=1);`.
 - PSR-12 formatting, 4-space indentation, one class per file.
 - CLI option names use kebab-case.
 - Prefer small explicit changes over adding abstraction to the installer.
@@ -66,7 +66,7 @@ php bin/pfm-guidelines list
 php bin/pfm-guidelines sync --dry-run --no-interaction --presets=laravel
 ```
 
-The repository currently has no automated test suite. Do not claim validation that was not actually run.
+Run `php scripts/check-guidelines.php` for package and CLI fixtures. Pass a trusted Laravel/Boost `vendor/autoload.php` for YAML and integration checks. Report the checks actually run.
 
 ## Pull requests
 
