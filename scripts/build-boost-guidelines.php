@@ -190,8 +190,26 @@ final class BuildBoostGuidelines
             'laravel/macros.md' => '$assist->hasPackage(\'pepperfm/macros-for-laravel\')',
             'nuxt-ui/core.md' => '$assist->hasPackage(\'@nuxt/ui\')',
         ];
-        $previousConditions = [];
-        $hasUnconditionalSource = false;
+        $scopes = [
+            'laravel/macros.md' => [
+                '*.php', '**/*.php',
+            ],
+            'nuxt-ui/core.md' => [
+                '*.vue', '**/*.vue',
+                '*.js', '**/*.js', '*.ts', '**/*.ts',
+                '*.mjs', '**/*.mjs', '*.mts', '**/*.mts',
+                '*.cjs', '**/*.cjs', '*.cts', '**/*.cts',
+                '*.jsx', '**/*.jsx', '*.tsx', '**/*.tsx',
+                'package.json', '**/package.json',
+                'bun.lock', '**/bun.lock', 'bun.lockb', '**/bun.lockb',
+                'package-lock.json', '**/package-lock.json', 'npm-shrinkwrap.json', '**/npm-shrinkwrap.json',
+                'pnpm-lock.yaml', '**/pnpm-lock.yaml', 'yarn.lock', '**/yarn.lock',
+                '*.blade.php', '**/*.blade.php',
+                'bootstrap/app.php', 'bootstrap/providers.php', '**/[Cc]onfig/inertia.php',
+                '**/[Hh][Tt][Tt][Pp]/**/*.php', '**/[Pp]roviders/**/*.php', '**/[Rr]outes/**/*.php',
+            ],
+        ];
+        $hasInlineSection = false;
 
         foreach ($mdFiles as $relPath) {
             $path = "$src/$relPath";
@@ -211,20 +229,21 @@ final class BuildBoostGuidelines
 
             $section = "<!-- BEGIN: $relPath -->\n\n$content\n\n<!-- END: $relPath -->";
             $chunk = "@verbatim\n$section\n@endverbatim";
-            if ($hasUnconditionalSource) {
-                $chunk = "@verbatim\n\n---\n\n$section\n@endverbatim";
-            } elseif ($previousConditions !== []) {
-                // Custom indexes can start with one or more conditional sections.
-                $previous = implode(' || ', $previousConditions);
-                $chunk = "@if($previous)\n@verbatim\n\n---\n\n@endverbatim\n@endif\n$chunk";
+            $paths = $scopes[$relPath] ?? [];
+            if ($paths !== []) {
+                // Keep spacing and source markers inside the block so extraction leaves no separators behind.
+                $paths = implode("', '", $paths);
+                $chunk = "@scoped(['$paths'])\n\n$chunk\n@endscoped";
+            } else {
+                if ($hasInlineSection) {
+                    $chunk = "@verbatim\n\n---\n\n$section\n@endverbatim";
+                }
+                $hasInlineSection = true;
             }
 
             $condition = $conditions[$relPath] ?? null;
-            if ($condition === null) {
-                $hasUnconditionalSource = true;
-            } else {
+            if ($condition !== null) {
                 $chunk = "@if($condition)\n$chunk\n@endif";
-                $previousConditions[] = "($condition)";
             }
             $chunks[] = $chunk;
         }

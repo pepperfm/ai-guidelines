@@ -5,6 +5,7 @@ Shared AI guidelines and skills for Laravel projects using Laravel Boost or a lo
 The package has three parts.
 
 - **always-on guidelines** — short, stable invariants;
+- **scoped guidelines** — project opt-in for the conditional Macros and Nuxt UI rules;
 - **skills** — detailed workflows/style loaded only when relevant;
 - **version-aware docs / MCP** — fast-moving framework and component APIs.
 
@@ -15,6 +16,14 @@ For a Laravel project that already uses Boost, add `pepperfm/ai-guidelines` as a
 Select `pepperfm/ai-guidelines` in Boost if the project wants the shared package. The project can decline it, exclude supported package IDs or provide a local skill. For a Boost project, publish CLI copies only for a separate tool that needs them. See the [upgrade and override guide](docs/upgrade.md#local-rules-and-overrides).
 
 In projects with `pepperfm/macros-for-laravel`, Boost renders the shared Macros preference. The Macros package supplies the `laravel-array-macros` skill. Select it separately in Boost for direct dependencies, or consult the installed package in `vendor/`. See the [Macros skill migration](docs/upgrade.md#migrate-the-macros-skill).
+
+### Scoped guidelines
+
+Opt in with `BOOST_RULES_SCOPED_GUIDELINES=true` or set `rules.scoped_guidelines` in the project's `config/boost.php`. Keep `boost.rules.enabled` enabled and run the project's usual `php artisan boost:update`.
+
+Boost keeps shared core and Laravel skill routing in the main agent files. It writes the Macros rule for PHP paths and the Nuxt UI rule for frontend and server integration paths to `.ai/rules/boost/` when the respective dependencies are installed. Use `.ai/rules/index.md` before planning, editing, or reviewing to find rules by existing and planned paths and by task. Keep project-owned rules outside the Boost-managed directory.
+
+Turning off scoped guidelines or rules and rerunning Boost restores the applicable rules inline and clears Boost-managed rule files. The CLI continues publishing plain Markdown for the chosen presets and does not manage scoped files or the index.
 
 ## Optional CLI
 
@@ -48,7 +57,7 @@ resources/
 ├── guidelines/                    # authored guideline sources
 │   ├── _core/core.md
 │   ├── laravel/core.md
-│   ├── laravel/macros.md           # conditional Boost rule
+│   ├── laravel/macros.md           # conditional Boost rule, optionally scoped
 │   └── nuxt-ui/core.md
 └── boost/
     ├── guidelines/core.blade.php  # generated Boost package entrypoint

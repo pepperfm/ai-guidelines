@@ -46,11 +46,15 @@ test('publishes the selected presets and preserves local edits on repeat sync', 
 
     foreach ($rules as $destination => $source) {
         $path = "$root/.ai/guidelines/$destination";
+        $published = $this->project->files->get($path);
         expect(is_link($path))
             ->toBe($mode === 'symlink')
-            ->and($this->project->files->get($path))
-            ->toBe($this->project->files->get(ProjectFixture::REPOSITORY . "/resources/guidelines/$source"));
+            ->and($published)
+            ->toBe($this->project->files->get(ProjectFixture::REPOSITORY . "/resources/guidelines/$source"))
+            ->not->toMatch('/@(?:end)?(?:scoped|verbatim|if)\b/');
     }
+    expect("$root/.ai/rules")->not->toBeDirectory()
+        ->and("$root/vendor/laravel/boost")->not->toBeDirectory();
 
     $skills = "$root/.ai/skills";
     foreach (['laravel-php-style', 'laravel-sail-and-tests', 'laravel-queues'] as $name) {

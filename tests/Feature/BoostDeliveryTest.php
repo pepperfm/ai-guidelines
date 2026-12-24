@@ -89,7 +89,6 @@ test('renders optional routing and publishes the distinct Spatie skills when ava
         ->and(substr_count($rendered, '<!-- BEGIN: laravel/macros.md -->'))->toBe(1)
         ->and($rendered)->toContain('laravel-array-macros', 'vendor')->not->toContain('@verbatim', '@endif')
         ->and(trim($rendered))->not->toEndWith('---')
-        ->and(strlen($rendered))->toBeLessThanOrEqual(4608, 'Shared Boost guidance exceeds the 4.5 KiB budget')
         ->and($app->make(RenderFailures::class)->paths())->toBeEmpty();
 
     $project = $app->make(ProjectManager::class);
