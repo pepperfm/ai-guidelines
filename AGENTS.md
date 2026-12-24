@@ -13,14 +13,15 @@ resources/guidelines/         # authored always-on guideline sources
 resources/boost/guidelines/   # generated Boost entrypoint only
 resources/boost/skills/       # modular on-demand skills
 resources/boost/output-styles/# output styles
-scripts/                      # build helpers
+scripts/                      # developer generator
+tests/                        # Pest source, CLI and Boost tests
 ```
 
 ### Source vs generated files
 
 - Edit `resources/guidelines/**/*.md`.
 - Do **not** edit `resources/boost/guidelines/core.blade.php` by hand.
-- Rebuild it with `php scripts/build-boost-guidelines.php`.
+- Rebuild it with `composer build-guidelines`.
 - Keep authored `.md` files out of `resources/boost/guidelines/`; Boost scans that directory and would duplicate context.
 
 ## Guidance design
@@ -44,29 +45,22 @@ Nuxt UI skills are intentionally not shipped. Keep only minimal integration inva
 
 ## Verification
 
-For PHP changes:
+Use PHP 8.6 with this checkout's Composer dev dependencies.
 
 ```bash
-php -l src/Cli/Installer.php
-php -l src/Cli/Skills.php
-php -l scripts/build-boost-guidelines.php
+composer install
+composer test
+composer validate
 ```
 
-For guideline changes:
+Rebuild and verify the shipped artifact when guideline sources change.
 
 ```bash
-php scripts/build-boost-guidelines.php
-php scripts/build-boost-guidelines.php --check
+composer build-guidelines
+composer check-guidelines
 ```
 
-For CLI behavior:
-
-```bash
-php bin/pfm-guidelines list
-php bin/pfm-guidelines sync --dry-run --no-interaction --presets=laravel
-```
-
-Run `php scripts/check-guidelines.php` for package and CLI fixtures. Pass a trusted Laravel/Boost `vendor/autoload.php` for YAML and integration checks. Report the checks actually run.
+Use `composer test -- --filter=CliSyncTest` for focused CLI checks. Run `php -l` and Pun on modified PHP files. Boost fixtures use the installed dev packages in temporary projects.
 
 ## Pull requests
 

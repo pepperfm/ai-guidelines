@@ -24,7 +24,9 @@ final class Presets
         ],
     ];
 
-    /** @return array<string, string> */
+    /**
+     * @return array<string, string>
+     */
     public static function all(): array
     {
         return array_map(static function ($def) {

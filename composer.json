@@ -18,6 +18,21 @@
   "minimum-stability": "stable",
   "require-dev": {
     "laravel/framework": "^13.0",
-    "laravel/boost": "^2.10"
+    "laravel/boost": "^2.11",
+    "pepperfm/macros-for-laravel": "^1.1.1",
+    "pepperfm/ssd-for-laravel": "^1.2.1",
+    "pestphp/pest": "^5.5",
+    "spatie/laravel-data": "^4.24",
+    "symfony/yaml": "^8.0"
+  },
+  "config": {
+    "allow-plugins": {
+      "pestphp/pest-plugin": true
+    }
+  },
+  "scripts": {
+    "test": "pest --do-not-record-test-run-history",
+    "build-guidelines": "@php scripts/build-boost-guidelines.php",
+    "check-guidelines": "@php scripts/build-boost-guidelines.php --check"
   }
 }

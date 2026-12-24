@@ -1,6 +1,6 @@
 # pepperfm/ai-guidelines
 
-Shared AI guidelines and skills for Laravel projects using Laravel Boost or a local publishing workflow. This checkout requires PHP 8.4 or newer in the 8.x series.
+Shared AI guidelines and skills for Laravel projects using Laravel Boost or a local publishing workflow. The published package supports PHP `^8.4`.
 
 The package has three parts.
 
@@ -62,16 +62,11 @@ resources/
 
 The authored markdown is deliberately **outside** `resources/boost/guidelines/`. Laravel Boost scans that directory, so storing both source markdown and the generated aggregate there duplicates the same instructions in generated agent context.
 
-Rebuild the package guideline after changing `resources/guidelines/**`:
+Rebuild the package guideline after changing `resources/guidelines/**`.
 
 ```bash
-php scripts/build-boost-guidelines.php
-```
-
-Check without writing:
-
-```bash
-php scripts/build-boost-guidelines.php --check
+composer build-guidelines
+composer check-guidelines
 ```
 
 ## CLI commands
@@ -102,14 +97,15 @@ Configuration is stored in `.pfm-guidelines.json` when requested.
 
 ## Verification and upgrading
 
+Use PHP 8.6 and Composer for development.
+
 ```bash
-php scripts/check-guidelines.php
-php scripts/check-guidelines.php /path/to/laravel-fixture/vendor/autoload.php
-php scripts/check-guidelines.php /path/to/laravel-fixture/vendor/autoload.php /path/to/ssd-for-laravel
-php scripts/check-guidelines.php vendor/autoload.php --macros=../macros-for-laravel
+composer install
+composer test
+composer test -- --filter=BoostPackageDiscoveryTest
 ```
 
-The first command checks source structure, generated output and CLI behavior. Pass the autoloader of a trusted installed Laravel/Boost environment for full YAML validation and integration checks in temporary fixtures. Add the SSD checkout path or `--macros` with the Macros checkout path to check Composer delivery, Boost selection and local overrides. Use a PHP version that meets the respective package's requirements.
+Pest runs source, generator and CLI checks plus real Boost discovery and delivery. The suite uses this checkout's dev dependencies. Laravel and Boost provide the integration runtime, and the published Macros, SSD and Spatie Data packages supply the SDK skills tested by Composer fixtures. Each fixture installs locally from the root `vendor/` with network access, Composer plugins and scripts disabled. Installation of the development dependencies is the only setup step.
 
 | Documentation | Contents |
 |---|---|

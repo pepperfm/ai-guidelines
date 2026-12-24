@@ -4,7 +4,7 @@
 
 ## Tech Stack
 
-- PHP 8.4+
+- PHP `^8.4` for consumers and PHP 8.6 for development
 - `laravel/prompts` for CLI interaction
 - no database or web runtime
 
@@ -15,6 +15,7 @@
 - `resources/boost/skills/` — modular skills exposed to agents.
 - `src/Cli/` — CLI configuration, preset selection and symlink/copy installer.
 - `scripts/build-boost-guidelines.php` — compiles selected authored guidelines into the single Boost package entrypoint.
+- `tests/` — Pest checks for authored sources, the generator, CLI sync and Boost package delivery.
 
 Keep authored markdown outside `resources/boost/guidelines/`: Boost scans that directory and duplicate source files would duplicate agent context.
 
@@ -30,9 +31,8 @@ Keep authored markdown outside `resources/boost/guidelines/`: Boost scans that d
 
 ```bash
 composer install
-php scripts/build-boost-guidelines.php --check
-php bin/pfm-guidelines list
-php bin/pfm-guidelines sync --dry-run --no-interaction --presets=laravel
+composer test
+composer check-guidelines
 ```
 
-Run `php scripts/check-guidelines.php` for source, generator and CLI checks. Pass a trusted Laravel/Boost `vendor/autoload.php` for full YAML validation and integration fixtures.
+Boost integration uses the root dev packages and temporary Composer fixtures. Run `composer build-guidelines` after changing an authored guideline.

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PepperFM\AiGuidelines\Cli;
 
+use Laravel\Prompts\Note;
+
 use function Laravel\Prompts\alert;
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\error;
@@ -46,12 +48,20 @@ final class Application
         }
 
         $opts = self::parseOptions($commandArgs);
+        $noInteraction = (bool) ($opts['no_interaction'] ?? false);
+        if ($noInteraction) {
+            Note::fallbackWhen(true);
+            Note::fallbackUsing(static function (Note $prompt): bool {
+                fwrite($prompt->type === 'error' ? STDERR : STDOUT, $prompt->message . PHP_EOL);
+
+                return true;
+            });
+        }
 
         if (($rawOpts['help'] ?? false) === true || in_array($command, ['help', '-h', '--help'], true)) {
             self::printHelp();
             return 0;
         }
-
         if (($rawOpts['version'] ?? false) === true || in_array($command, ['-V', '--version', 'version'], true)) {
             self::printVersion();
             return 0;
@@ -66,21 +76,27 @@ final class Application
         }
 
         return match ($command) {
-            'list' => self::cmdList(),
+            'list' => self::cmdList($noInteraction),
             'sync' => self::cmdSync($opts),
             'init' => self::cmdInit($opts),
             default => self::unknownCommand($command),
         };
     }
 
-    private static function cmdList(): int
+    private static function cmdList(bool $noInteraction): int
     {
         $rows = [];
         foreach (Presets::all() as $id => $label) {
             $rows[] = [$id, $label, Presets::flatFileName($id)];
         }
 
-        table(headers: ['Preset', 'Description', 'Flat filename'], rows: $rows);
+        if ($noInteraction) {
+            foreach ($rows as $row) {
+                note(implode("\t", $row));
+            }
+        } else {
+            table(headers: ['Preset', 'Description', 'Flat filename'], rows: $rows);
+        }
 
         return 0;
     }
@@ -329,7 +345,7 @@ final class Application
             if (!is_file($artisan)) {
                 warning('Флаг --boost-update проигнорирован: файл artisan не найден.');
             } else {
-                $boostUpdateExitCode = self::runBoostUpdate($projectRoot, $artisan);
+                $boostUpdateExitCode = self::runBoostUpdate($projectRoot, $artisan, (bool) ($opts['no_interaction'] ?? false));
                 if ($boostUpdateExitCode !== 0) {
                     outro('Готово, но boost:update завершился с ошибкой.');
                     return 1;
@@ -405,7 +421,6 @@ TXT;
 
         foreach ($args as $i => $iValue) {
             $arg = $iValue;
-
             if (!str_starts_with($arg, '-')) {
                 continue;
             }
@@ -415,10 +430,8 @@ TXT;
                 self::pushOpt($opts, $k, $v);
                 continue;
             }
-
             if (str_starts_with($arg, '--')) {
                 $k = substr($arg, 2);
-
                 if (in_array($k, ['force', 'dry-run', 'no-interaction', 'help', 'write-config', 'boost-update'], true)) {
                     $opts[str_replace('-', '_', $k)] = true;
                     continue;
@@ -434,7 +447,6 @@ TXT;
                 $opts[str_replace('-', '_', $k)] = true;
                 continue;
             }
-
             if ($arg === '-h') {
                 $opts['help'] = true;
             }
@@ -508,12 +520,10 @@ TXT;
 
                 continue;
             }
-
             if (is_bool($value)) {
                 $errors[] = "Опция $requiredOption требует значение.";
                 continue;
             }
-
             if (is_string($value) && trim($value) === '') {
                 $errors[] = "Опция $requiredOption требует непустое значение.";
             }
@@ -522,7 +532,6 @@ TXT;
         if (isset($opts['mode']) && is_string($opts['mode']) && !in_array($opts['mode'], ['symlink', 'copy'], true)) {
             $errors[] = "Опция --mode поддерживает только значения: symlink, copy.";
         }
-
         if (isset($opts['layout']) && is_string($opts['layout']) && !in_array($opts['layout'], ['flat-numbered', 'folders'], true)) {
             $errors[] = "Опция --layout поддерживает только значения: flat-numbered, folders.";
         }
@@ -536,7 +545,6 @@ TXT;
     private static function pushOpt(array &$opts, string $key, string $value): void
     {
         $keyNorm = str_replace('-', '_', $key);
-
         if ($keyNorm === 'preset') {
             $opts['preset'][] = $value;
             return;
@@ -556,7 +564,6 @@ TXT;
         if (isset($opts['presets'])) {
             $presets = array_merge($presets, array_filter(array_map('trim', explode(',', (string) $opts['presets']))));
         }
-
         if (isset($opts['preset']) && is_array($opts['preset'])) {
             foreach ($opts['preset'] as $p) {
                 $presets[] = (string) $p;
@@ -637,65 +644,29 @@ TXT;
         return @file_put_contents($path, $json) !== false;
     }
 
-    private static function runBoostUpdate(string $projectRoot, string $artisan): int
+    private static function runBoostUpdate(string $projectRoot, string $artisan, bool $noInteraction): int
     {
-        [$command, $label] = self::boostUpdateCommand($projectRoot, $artisan);
+        $sail = "$projectRoot/vendor/bin/sail";
+        $command = is_file($sail) && is_executable($sail)
+            ? [$sail, 'artisan', 'boost:update']
+            : [PHP_BINARY, $artisan, 'boost:update'];
+        if ($noInteraction) {
+            $command[] = '--no-interaction';
+        }
 
-        info("Запуск $label ...");
+        // The CLI has no dev dependencies at runtime. Inherit the terminal streams for Artisan.
+        $process = @proc_open($command, [STDIN, STDOUT, STDERR], $pipes, $projectRoot);
+        if (!is_resource($process)) {
+            error('Не удалось запустить boost:update.');
 
-        /** @var array<int, string> $output */
-        $output = [];
-        $exitCode = 0;
-        exec($command . ' 2>&1', $output, $exitCode);
+            return 1;
+        }
 
+        $exitCode = proc_close($process);
         if ($exitCode !== 0) {
             warning("boost:update завершился с кодом $exitCode");
-            foreach (self::tailLines($output, 20) as $line) {
-                note($line);
-            }
-
-            return $exitCode;
         }
 
-        info('boost:update выполнен успешно.');
-        foreach (self::tailLines($output, 5) as $line) {
-            note($line);
-        }
-
-        return 0;
-    }
-
-    /**
-     * @param array<int, string> $lines
-     * @return array<int, string>
-     */
-    private static function tailLines(array $lines, int $limit): array
-    {
-        if ($limit <= 0 || $lines === []) {
-            return [];
-        }
-
-        return array_slice($lines, -$limit);
-    }
-
-    /**
-     * @return array{0: string, 1: string}
-     */
-    private static function boostUpdateCommand(string $projectRoot, string $artisan): array
-    {
-        $sail = $projectRoot . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'bin' . DIRECTORY_SEPARATOR . 'sail';
-        if (is_file($sail) && is_executable($sail)) {
-            return [
-                escapeshellarg($sail) . ' artisan boost:update',
-                './vendor/bin/sail artisan boost:update',
-            ];
-        }
-
-        $phpBinary = PHP_BINARY !== '' ? PHP_BINARY : 'php';
-
-        return [
-            escapeshellarg($phpBinary) . ' ' . escapeshellarg($artisan) . ' boost:update',
-            'php artisan boost:update',
-        ];
+        return $exitCode;
     }
 }

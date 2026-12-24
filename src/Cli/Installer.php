@@ -30,7 +30,6 @@ final readonly class Installer
         }
 
         $coreSrc = $resourceBase . DIRECTORY_SEPARATOR . '_core' . DIRECTORY_SEPARATOR . 'core.md';
-
         if (is_file($coreSrc)) {
             $coreDst = $config->isFlat()
                 ? $targetBase . DIRECTORY_SEPARATOR . '01-core.md'
@@ -41,7 +40,6 @@ final readonly class Installer
 
         foreach ($config->presets as $presetId) {
             $src = $resourceBase . DIRECTORY_SEPARATOR . $presetId . DIRECTORY_SEPARATOR . 'core.md';
-
             if (!is_file($src)) {
                 $result->addError("Preset '$presetId': source not found: $src");
                 continue;
@@ -136,7 +134,6 @@ final readonly class Installer
                 $result->addError("Installation directory is a symlink: $parent");
                 return false;
             }
-
             if (file_exists($parent) && !is_dir($parent)) {
                 $result->addError("Installation directory is blocked by a file: $parent");
                 return false;
@@ -152,18 +149,17 @@ final readonly class Installer
         if (is_dir($dir)) {
             return true;
         }
-
         if ($this->dryRun) {
             $result->addAction("[dry-run] mkdir -p $dir");
             return true;
         }
-
         if (@mkdir($dir, 0777, true) === false && !is_dir($dir)) {
             $result->addError("Failed to create directory: $dir");
             return false;
         }
 
         $result->addAction("mkdir -p $dir");
+
         return true;
     }
 
@@ -172,28 +168,23 @@ final readonly class Installer
         if (!$this->ensureDir(dirname($dst), $result)) {
             return;
         }
-
         if (is_link($dst) || file_exists($dst)) {
             if (!$this->force && $this->isAlreadyCorrect($config, $src, $dst)) {
                 $result->addSkipped($dst . ' (already up to date)');
                 return;
             }
-
             if (!$this->force && !$this->isLegacyGuidelineLink($src, $dst)) {
                 $result->addSkipped($dst . ' (exists, use --force to overwrite)');
                 return;
             }
-
             if (!$this->remove($dst, $result)) {
                 return;
             }
         }
-
         if ($config->isSymlink()) {
             if ($this->createSymlink($src, $dst, $result)) {
                 return;
             }
-
             if (file_exists($dst) || is_link($dst)) {
                 $result->addError("Destination appeared during installation: $dst");
                 return;
@@ -232,12 +223,10 @@ final readonly class Installer
             $result->addAction("[dry-run] symlink $relative -> $dst");
             return true;
         }
-
         if (@symlink($relative, $dst)) {
             $result->addAction("symlink $relative -> $dst");
             return true;
         }
-
         if (@symlink($src, $dst)) {
             $result->addAction("symlink $src -> $dst");
             return true;
@@ -252,7 +241,6 @@ final readonly class Installer
             $result->addAction("[dry-run] copy $src -> $dst");
             return;
         }
-
         if (@copy($src, $dst) === false) {
             $result->addError("Failed to copy $src -> $dst");
             return;
@@ -267,18 +255,17 @@ final readonly class Installer
             $result->addError("Cannot remove '$path' (not a file/symlink).");
             return false;
         }
-
         if ($this->dryRun) {
             $result->addAction("[dry-run] rm $path");
             return true;
         }
-
         if (@unlink($path) === false) {
             $result->addError("Failed to remove file: $path");
             return false;
         }
 
         $result->addAction("rm $path");
+
         return true;
     }
 
@@ -288,7 +275,6 @@ final readonly class Installer
             $resolved = realpath($dst);
             return $resolved !== false && $resolved === realpath($src);
         }
-
         if (is_file($dst) && is_file($src)) {
             return sha1_file($dst) === sha1_file($src);
         }

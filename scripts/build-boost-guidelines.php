@@ -3,6 +3,14 @@
 
 declare(strict_types=1);
 
+use Laravel\Prompts\Prompt;
+use Symfony\Component\Console\Output\ConsoleOutput;
+
+use function Laravel\Prompts\error;
+use function Laravel\Prompts\info;
+
+require __DIR__ . '/../vendor/autoload.php';
+
 /**
  * Build `resources/boost/guidelines/core.blade.php` from markdown sources.
  *
@@ -20,6 +28,7 @@ declare(strict_types=1);
  *   --index=...   Optional index file (default: <src>/_index.txt)
  *   --check       Exit non-zero if output would change (CI-friendly)
  *   --dry-run     Print a summary, do not write the output
+ *   --no-interaction  Use plain output
  *
  * Index file format (one path per line, relative to <src>):
  *   # comments are allowed
@@ -31,81 +40,93 @@ declare(strict_types=1);
 
 final class BuildBoostGuidelines
 {
-    /** @var array<int, string> */
-    private array $argv;
+    private readonly bool $interactive;
 
-    public function __construct(array $argv)
+    public function __construct(private readonly array $argv)
     {
-        $this->argv = $argv;
+        $this->interactive = !in_array('--no-interaction', $argv, true) && stream_isatty(STDIN) && stream_isatty(STDOUT);
     }
 
-    public static function main(array $argv): int
-    {
-        return (new self($argv))->run();
-    }
-
-    private function run(): int
+    public function run(): int
     {
         $opts = $this->parseOpts();
 
-        $root = $this->projectRoot();
-        $src = $this->realOrJoin($opts['src'] ?? null, $root . '/resources/guidelines');
-        $out = $this->realOrJoin($opts['out'] ?? null, $root . '/resources/boost/guidelines/core.blade.php');
-        $index = $this->realOrJoin($opts['index'] ?? null, $src . '/_index.txt');
+        try {
+            $src = $this->path($opts['src'] ?? null, dirname(__DIR__) . '/resources/guidelines');
+            $out = $this->path($opts['out'] ?? null, dirname(__DIR__) . '/resources/boost/guidelines/core.blade.php');
+            $index = $this->path($opts['index'] ?? null, "$src/_index.txt");
 
-        $check = isset($opts['check']);
-        $dryRun = isset($opts['dry-run']);
-
-        if (!is_dir($src)) {
-            fwrite(STDERR, "[build-boost-guidelines] Source dir not found: {$src}\n");
-            return 2;
-        }
-
-        $mdFiles = $this->resolveMarkdownFiles($src, $index);
-        if ($mdFiles === []) {
-            fwrite(STDERR, "[build-boost-guidelines] No markdown sources found in: {$src}\n");
-            return 2;
-        }
-
-        $compiled = $this->compile($src, $mdFiles);
-
-        // Detect changes
-        $existing = is_file($out) ? file_get_contents($out) : null;
-        if ($existing !== null && $this->normalizeNewlines($existing) === $compiled) {
-            if (!$dryRun) {
-                fwrite(STDOUT, "[build-boost-guidelines] Up to date: {$this->rel($root, $out)}\n");
+            if (!is_dir($src)) {
+                throw new RuntimeException("Source directory not found: $src");
             }
+            if (isset($opts['index']) && !is_file($index)) {
+                throw new RuntimeException("Source index not found: $index");
+            }
+
+            $sources = $this->resolveMarkdownFiles($src, $index);
+            if ($sources === []) {
+                throw new RuntimeException("No Markdown sources found in $src");
+            }
+            $compiled = $this->compile($src, $sources);
+            $existing = is_file($out) ? @file_get_contents($out) : null;
+            if ($existing === false) {
+                throw new RuntimeException("Cannot read output: $out");
+            }
+        } catch (RuntimeException $e) {
+            $this->report($e->getMessage(), failure: true);
+
+            return 2;
+        }
+
+        if ($existing !== null && $this->normalizeNewlines($existing) === $compiled) {
+            $this->report("Up to date: $out");
+
             return 0;
         }
+        if (isset($opts['check'])) {
+            $this->report("Output is stale: $out", failure: true);
 
-        if ($check) {
-            fwrite(STDERR, "[build-boost-guidelines] Output is stale: {$this->rel($root, $out)}\n");
             return 1;
         }
+        if (isset($opts['dry-run'])) {
+            $this->report("Would write: $out (" . count($sources) . ' sources)');
 
-        if ($dryRun) {
-            fwrite(STDOUT, "[build-boost-guidelines] Would write: {$this->rel($root, $out)}\n");
-            fwrite(STDOUT, "[build-boost-guidelines] Sources (" . count($mdFiles) . "):\n");
-            foreach ($mdFiles as $p) {
-                fwrite(STDOUT, "  - {$p}\n");
-            }
             return 0;
         }
 
         $outDir = dirname($out);
-        if (!is_dir($outDir) && !mkdir($outDir, 0777, true) && !is_dir($outDir)) {
-            fwrite(STDERR, "[build-boost-guidelines] Failed to create output dir: {$outDir}\n");
+        if (!is_dir($outDir) && !@mkdir($outDir, 0777, true) && !is_dir($outDir)) {
+            $this->report("Cannot create output directory: $outDir", failure: true);
+
             return 2;
         }
 
-        $writtenBytes = file_put_contents($out, $compiled);
-        if ($writtenBytes === false) {
-            fwrite(STDERR, "[build-boost-guidelines] Failed to write output file: {$out}\n");
+        if (@file_put_contents($out, $compiled) !== strlen($compiled)) {
+            $this->report("Cannot write output: $out", failure: true);
+
             return 2;
         }
 
-        fwrite(STDOUT, "[build-boost-guidelines] Wrote: {$this->rel($root, $out)}\n");
+        $this->report("Wrote: $out");
+
         return 0;
+    }
+
+    private function report(string $message, bool $failure = false): void
+    {
+        if (!$this->interactive) {
+            fwrite($failure ? STDERR : STDOUT, "$message\n");
+
+            return;
+        }
+        if ($failure) {
+            Prompt::setOutput(new ConsoleOutput()->getErrorOutput());
+            error($message);
+
+            return;
+        }
+
+        info($message);
     }
 
     /**
@@ -133,24 +154,18 @@ final class BuildBoostGuidelines
         return $out;
     }
 
-    private function projectRoot(): string
+    private function path(string|bool|null $option, string $default): string
     {
-        // scripts/ -> project root
-        $root = realpath(__DIR__ . '/..');
-        return $root !== false ? $root : dirname(__DIR__);
-    }
+        if ($option === true) {
+            throw new RuntimeException("Expected a path for $default");
+        }
+        $path = $option ?: $default;
 
-    private function realOrJoin(?string $maybePath, string $default): string
-    {
-        $path = $maybePath ?: $default;
-
-        // Resolve relative paths against project root for convenience.
-        if (!str_starts_with($path, '/') && !preg_match('~^[A-Za-z]:\\\\~', $path)) {
-            $root = $this->projectRoot();
-            $path = $root . '/' . ltrim($path, '/');
+        if (str_starts_with($path, '/') || preg_match('~^[A-Za-z]:[\\\\/]~', $path)) {
+            return $path;
         }
 
-        return $path;
+        return dirname(__DIR__) . "/$path";
     }
 
     /**
@@ -167,19 +182,15 @@ final class BuildBoostGuidelines
         $hasUnconditionalSource = false;
 
         foreach ($mdFiles as $relPath) {
-            $abs = $src . '/' . $relPath;
-            if (!is_file($abs)) {
-                fwrite(STDERR, "[build-boost-guidelines] Missing source: $relPath\n");
-                continue;
+            $path = "$src/$relPath";
+            $content = is_file($path) ? @file_get_contents($path) : false;
+            if ($content === false) {
+                throw new RuntimeException("Cannot read source: $path");
             }
 
-            $content = file_get_contents($abs);
-            $content = $content === false ? '' : $this->normalizeNewlines($content);
-            $content = rtrim($content);
-
+            $content = rtrim($this->normalizeNewlines($content));
             if (str_contains($content, '@endverbatim')) {
-                fwrite(STDERR, "[build-boost-guidelines] ERROR: $relPath contains '@endverbatim' which breaks compilation.\n");
-                exit(2);
+                throw new RuntimeException("$relPath contains an unsafe @endverbatim directive");
             }
 
             $section = "<!-- BEGIN: $relPath -->\n\n$content\n\n<!-- END: $relPath -->";
@@ -226,101 +237,43 @@ final class BuildBoostGuidelines
     private function resolveMarkdownFiles(string $src, string $indexFile): array
     {
         if (is_file($indexFile)) {
-            return $this->readIndex($src, $indexFile);
+            return $this->readIndex($indexFile);
         }
 
-        // Default discovery: include every *.md file under the guidelines directory,
-        // ordered predictably. `_core` first; within each folder: core.md first.
         $paths = [];
-        $it = new RecursiveIteratorIterator(
+        $files = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($src, FilesystemIterator::SKIP_DOTS)
         );
 
-        /** @var SplFileInfo $file */
-        foreach ($it as $file) {
-            if (!$file->isFile()) {
+        foreach ($files as $file) {
+            $name = strtolower($file->getFilename());
+            if (!$file->isFile() || !str_ends_with($name, '.md') || $name === 'readme.md') {
                 continue;
             }
 
-            $name = $file->getFilename();
-            if ($name === 'core.blade.php') {
-                continue;
-            }
-            if (!str_ends_with(strtolower($name), '.md')) {
-                continue;
-            }
-            if (strtolower($name) === 'readme.md') {
-                continue;
-            }
-
-            $abs = $file->getRealPath();
-            if ($abs === false) {
-                continue;
-            }
-
-            $rel = ltrim(str_replace('\\', '/', substr($abs, strlen(rtrim($src, '/')))), '/');
-            $paths[] = $rel;
+            $paths[] = str_replace('\\', '/', $files->getSubIterator()->getSubPathname());
         }
 
-        // Group by top-level folder.
-        $grouped = [];
-        foreach ($paths as $rel) {
-            $parts = explode('/', $rel);
-            $top = $parts[0] ?? '';
-            $grouped[$top][] = $rel;
-        }
+        // Put _core first, then sort each folder with core.md before other sources.
+        $sortKey = static function (string $path): array {
+            [$folder] = explode('/', $path, 2);
+            $name = basename($path);
 
-        // Sort folders with `_core` first.
-        $folders = array_keys($grouped);
-        usort($folders, static function (string $a, string $b): int {
-            if ($a === $b) {
-                return 0;
-            }
-            if ($a === '_core') {
-                return -1;
-            }
-            if ($b === '_core') {
-                return 1;
-            }
-            return $a <=> $b;
-        });
+            return [$folder !== '_core', $folder, $name !== 'core.md', $name, $path];
+        };
+        usort($paths, static fn (string $left, string $right): int => $sortKey($left) <=> $sortKey($right));
 
-        $ordered = [];
-        foreach ($folders as $folder) {
-            $files = $grouped[$folder] ?? [];
-
-            // Sort within folder: core.md first, then alphabetical.
-            usort($files, static function (string $a, string $b): int {
-                $aBase = basename($a);
-                $bBase = basename($b);
-                if ($aBase === $bBase) {
-                    return $a <=> $b;
-                }
-                if ($aBase === 'core.md') {
-                    return -1;
-                }
-                if ($bBase === 'core.md') {
-                    return 1;
-                }
-                return $a <=> $b;
-            });
-
-            foreach ($files as $f) {
-                $ordered[] = $f;
-            }
-        }
-
-        return $ordered;
+        return $paths;
     }
 
     /**
      * @return array<int, string>
      */
-    private function readIndex(string $src, string $indexFile): array
+    private function readIndex(string $indexFile): array
     {
-        $lines = file($indexFile, FILE_IGNORE_NEW_LINES);
+        $lines = @file($indexFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
         if ($lines === false) {
-            return [];
+            throw new RuntimeException("Cannot read source index: $indexFile");
         }
 
         $out = [];
@@ -330,33 +283,19 @@ final class BuildBoostGuidelines
                 continue;
             }
             $line = str_replace('\\', '/', $line);
-            $abs = $src . '/' . $line;
-            if (!is_file($abs)) {
-                fwrite(STDERR, "[build-boost-guidelines] WARNING: index references missing file: {$line}\n");
-                continue;
+            if (isset($out[$line])) {
+                throw new RuntimeException("Duplicate source in index: $line");
             }
-            $out[] = $line;
+            $out[$line] = true;
         }
-        return $out;
+
+        return array_keys($out);
     }
 
-    private function normalizeNewlines(string $s): string
+    private function normalizeNewlines(string $source): string
     {
-        // Convert CRLF/CR to LF.
-        $s = str_replace("\r\n", "\n", $s);
-        $s = str_replace("\r", "\n", $s);
-        return $s;
-    }
-
-    private function rel(string $root, string $path): string
-    {
-        $root = rtrim(str_replace('\\', '/', $root), '/') . '/';
-        $path = str_replace('\\', '/', $path);
-        if (str_starts_with($path, $root)) {
-            return substr($path, strlen($root));
-        }
-        return $path;
+        return str_replace(["\r\n", "\r"], "\n", $source);
     }
 }
 
-exit(BuildBoostGuidelines::main(array_slice($_SERVER['argv'], 1)));
+exit(new BuildBoostGuidelines(array_slice($_SERVER['argv'], 1))->run());

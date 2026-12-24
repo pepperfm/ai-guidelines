@@ -42,7 +42,7 @@ final class Config
         $target = is_string($data['target'] ?? null) ? (string) $data['target'] : '.ai/guidelines';
 
         // Backwards compatible defaults: skills ON by default.
-        $skills = array_key_exists('skills', $data) ? (bool) $data['skills'] : true;
+        $skills = !array_key_exists('skills', $data) || $data['skills'];
         $skillsTarget = is_string($data['skills_target'] ?? null) ? (string) $data['skills_target'] : '.ai/skills';
 
         $presets = is_array($data['presets'] ?? null) ? array_values($data['presets']) : ['laravel'];
