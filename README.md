@@ -87,7 +87,7 @@ Common options include the following.
 - `--dry-run`
 - `--no-interaction`
 
-Configuration is stored in `.pfm-guidelines.json` when requested.
+The CLI uses `.pfm-guidelines.json` by default. Select another file explicitly with `--config=<path>` and use `--write-config` to save settings during sync.
 
 ## Verification and upgrading
 

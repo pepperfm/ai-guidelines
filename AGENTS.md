@@ -48,7 +48,7 @@ Nuxt UI skills are intentionally not shipped. Keep only minimal integration inva
 Use PHP 8.6 with this checkout's Composer dev dependencies.
 
 ```bash
-composer install
+composer i
 composer test
 composer validate
 ```

@@ -54,15 +54,15 @@ test('publishes the shared skills for Codex without optional guidance or SDKs', 
     $destination = $this->project->path . '/' . $codex->skillsPath();
     $writer = new SkillWriter($codex);
     $this->project->files->ensureDirectoryExists("$destination/local-plan");
-    file_put_contents("$destination/local-plan/SKILL.md", 'Independent local skill');
+    $this->project->files->put("$destination/local-plan/SKILL.md", 'Independent local skill');
 
     expect($writer->sync($shared))->not->toContain(SkillWriter::FAILED);
     foreach ($shared->keys() as $id) {
         $entry = "$destination/$id/SKILL.md";
-        expect(skillMetadata(file_get_contents($entry))['name'])->toBe($id);
-        expectMarkdownLinks($entry);
+        expect(skillMetadata($this->project->files->get($entry))['name'])->toBe($id);
+        expectMarkdownLinks($this->project->files, $entry);
     }
-    expect(file_get_contents("$destination/local-plan/SKILL.md"))->toBe('Independent local skill');
+    expect($this->project->files->get("$destination/local-plan/SKILL.md"))->toBe('Independent local skill');
 
     $app['config']->set('boost.skills.exclude', ['laravel-queues']);
     $app['config']->set('boost.guidelines.exclude', ['pepperfm/ai-guidelines/core']);
@@ -106,7 +106,7 @@ test('renders optional routing and publishes the distinct Spatie skills when ava
     $writer = new SkillWriter($codex);
     $destination = $this->project->path . '/' . $codex->skillsPath();
     expect($writer->sync($selected->only(['spatie-laravel-data', 'laravel-data-development'])))->not->toContain(SkillWriter::FAILED);
-    $preferences = file_get_contents("$destination/spatie-laravel-data/SKILL.md");
+    $preferences = $this->project->files->get("$destination/spatie-laravel-data/SKILL.md");
     expect($preferences)->toContain('laravel-data-development')->not->toContain('@if(', '@endif')
         ->and(skillMetadata($preferences)['name'])->toBe('spatie-laravel-data')
         ->and("$destination/laravel-data-development/SKILL.md")->toBeFile()
@@ -117,7 +117,7 @@ test('reports a broken Blade guideline and still renders healthy guidance', func
     $this->project->installPackages([]);
     $path = $this->project->path . '/.ai/guidelines';
     $this->project->files->ensureDirectoryExists($path);
-    file_put_contents("$path/broken.blade.php", '@php throw new \RuntimeException("Fixture failure"); @endphp');
+    $this->project->files->put("$path/broken.blade.php", '@php throw new \RuntimeException("Fixture failure"); @endphp');
 
     $app = $this->project->bootBoost();
     $composed = $app->make(GuidelineComposer::class)->config($this->selection)->compose();

@@ -45,7 +45,7 @@ Use the project's stored presets and paths when they differ from the example. Fo
 
 Sync may write `.pfm-guidelines.json` before it installs files when `--write-config` is specified. After a failure, inspect the saved configuration, resolve the reported path and rerun. Dry-run previews writes without changing files.
 
-The CLI prefers `.pfm-guidelines.json` and still reads `.pepper-guidelines.json` when the current filename is absent. Existing settings with a `version` key work as before. Saving drops that unused key.
+The CLI automatically reads `.pfm-guidelines.json`. To keep using a file named `.pepper-guidelines.json`, pass `--config=.pepper-guidelines.json` explicitly or rename it yourself to `.pfm-guidelines.json`. Existing settings with a `version` key remain readable. Saving drops that unused key.
 
 ## Verify the result
 

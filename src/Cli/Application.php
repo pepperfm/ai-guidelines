@@ -562,17 +562,7 @@ TXT;
             return self::configPath($projectRoot, $explicit);
         }
 
-        $pfm = Paths::normalize($projectRoot . DIRECTORY_SEPARATOR . '.pfm-guidelines.json');
-        if (is_file($pfm)) {
-            return $pfm;
-        }
-
-        $legacy = Paths::normalize($projectRoot . DIRECTORY_SEPARATOR . '.pepper-guidelines.json');
-        if (is_file($legacy)) {
-            return $legacy;
-        }
-
-        return $pfm;
+        return Paths::normalize($projectRoot . DIRECTORY_SEPARATOR . '.pfm-guidelines.json');
     }
 
     private static function configPath(string $projectRoot, string $configRel): string

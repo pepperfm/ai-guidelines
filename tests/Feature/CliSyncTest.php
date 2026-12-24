@@ -20,9 +20,9 @@ afterEach(function (): void {
 function addArtisanAndSailProbes(ProjectFixture $project): void
 {
     $root = $project->path;
-    file_put_contents("$root/artisan", '<?php file_put_contents(__DIR__ . "/artisan-called", "yes"); exit(17);');
+    $project->files->put("$root/artisan", '<?php file_put_contents(__DIR__ . "/artisan-called", "yes"); exit(17);');
     $project->files->ensureDirectoryExists("$root/vendor/bin");
-    file_put_contents("$root/vendor/bin/sail", "#!/bin/sh\nprintf yes > sail-called\nexit 18\n");
+    $project->files->put("$root/vendor/bin/sail", "#!/bin/sh\nprintf yes > sail-called\nexit 18\n");
     chmod("$root/vendor/bin/sail", 0755);
 }
 
@@ -48,8 +48,8 @@ test('publishes the selected presets and preserves local edits on repeat sync', 
         $path = "$root/.ai/guidelines/$destination";
         expect(is_link($path))
             ->toBe($mode === 'symlink')
-            ->and(file_get_contents($path))
-            ->toBe(file_get_contents(ProjectFixture::REPOSITORY . "/resources/guidelines/$source"));
+            ->and($this->project->files->get($path))
+            ->toBe($this->project->files->get(ProjectFixture::REPOSITORY . "/resources/guidelines/$source"));
     }
 
     $skills = "$root/.ai/skills";
@@ -57,7 +57,7 @@ test('publishes the selected presets and preserves local edits on repeat sync', 
         $entry = "$skills/$name/SKILL.md";
         expect($entry)->toBeFile()
             ->and(is_link($entry))->toBe($mode === 'symlink');
-        expectMarkdownLinks($entry);
+        expectMarkdownLinks($this->project->files, $entry);
     }
     foreach (['laravel-array-macros', 'spatie-laravel-data', 'ssd-for-laravel', 'plan', 'review', 'commit'] as $name) {
         expect("$skills/$name")->not->toBeDirectory();
@@ -65,14 +65,14 @@ test('publishes the selected presets and preserves local edits on repeat sync', 
 
     $queued = "$skills/laravel-queues/SKILL.md";
     if ($mode === 'copy') {
-        file_put_contents($queued, 'Local queue policy');
+        $this->project->files->put($queued, 'Local queue policy');
     }
-    $previous = file_get_contents($queued);
-    file_put_contents("$skills/laravel-queues/local.md", 'Additional policy');
+    $previous = $this->project->files->get($queued);
+    $this->project->files->put("$skills/laravel-queues/local.md", 'Additional policy');
     $this->project->process($command)->mustRun();
 
-    expect(file_get_contents($queued))->toBe($previous)
-        ->and(file_get_contents("$skills/laravel-queues/local.md"))->toBe('Additional policy');
+    expect($this->project->files->get($queued))->toBe($previous)
+        ->and($this->project->files->get("$skills/laravel-queues/local.md"))->toBe('Additional policy');
 })->with(['copy', 'symlink'])->with([
     'numbered' => ['flat-numbered', [
         '01-core.md' => '_core/core.md', '10-laravel.md' => 'laravel/core.md', '11-nuxt-ui.md' => 'nuxt-ui/core.md',
@@ -86,16 +86,16 @@ test('preserves local Macros files and drops the obsolete setting when saving co
     $root = $this->project->path;
     $local = "$root/.ai/skills/laravel-array-macros";
     $this->project->files->ensureDirectoryExists("$local/references");
-    file_put_contents("$local/SKILL.md", 'Edited local Macros skill');
+    $this->project->files->put("$local/SKILL.md", 'Edited local Macros skill');
     symlink('old-package/catalog.md', "$local/references/catalog.md");
     $this->project->writeJson('macros.json', ['presets' => ['laravel'], 'laravel_macros' => true]);
 
     $this->project->process([...$this->sync, '--config=macros.json', '--write-config'])->mustRun();
 
-    expect(file_get_contents("$local/SKILL.md"))->toBe('Edited local Macros skill')
+    expect($this->project->files->get("$local/SKILL.md"))->toBe('Edited local Macros skill')
         ->and(readlink("$local/references/catalog.md"))->toBe('old-package/catalog.md')
         ->and("$root/.ai/guidelines/011-laravel-macros.md")->not->toBeFile()
-        ->and(json_decode(file_get_contents("$root/macros.json"), true, flags: JSON_THROW_ON_ERROR))
+        ->and($this->project->files->json(path: "$root/macros.json", flags: JSON_THROW_ON_ERROR))
         ->not->toHaveKey('laravel_macros');
 });
 
@@ -128,22 +128,22 @@ test('limits force to selected files and never replaces an unowned destination d
     $root = $this->project->path;
     $this->project->files->ensureDirectoryExists("$root/rules");
     $this->project->files->ensureDirectoryExists("$root/rules/01-core.md");
-    file_put_contents("$root/rules/01-core.md/custom", 'Directory-owned content');
-    file_put_contents("$root/rules/10-laravel.md", 'Old Laravel copy');
-    file_put_contents("$root/rules/11-nuxt-ui.md", 'Unselected rule');
+    $this->project->files->put("$root/rules/01-core.md/custom", 'Directory-owned content');
+    $this->project->files->put("$root/rules/10-laravel.md", 'Old Laravel copy');
+    $this->project->files->put("$root/rules/11-nuxt-ui.md", 'Unselected rule');
     $command = [...$this->sync, '--presets=laravel', '--target=rules', '--mode=copy', '--skills=false', '--force'];
 
     expect($this->project->process($command)->run())->toBe(1)
-        ->and(file_get_contents("$root/rules/01-core.md/custom"))->toBe('Directory-owned content')
-        ->and(file_get_contents("$root/rules/10-laravel.md"))
-        ->toBe(file_get_contents(ProjectFixture::REPOSITORY . '/resources/guidelines/laravel/core.md'))
-        ->and(file_get_contents("$root/rules/11-nuxt-ui.md"))->toBe('Unselected rule');
+        ->and($this->project->files->get("$root/rules/01-core.md/custom"))->toBe('Directory-owned content')
+        ->and($this->project->files->get("$root/rules/10-laravel.md"))
+        ->toBe($this->project->files->get(ProjectFixture::REPOSITORY . '/resources/guidelines/laravel/core.md'))
+        ->and($this->project->files->get("$root/rules/11-nuxt-ui.md"))->toBe('Unselected rule');
 
 });
 
 test('rejects invalid options and a file blocking the destination', function (): void {
     $root = $this->project->path;
-    file_put_contents("$root/blocking-file", 'custom');
+    $this->project->files->put("$root/blocking-file", 'custom');
 
     $invalid = $this->project->process([...$this->sync, '--presets=laravel', '--mode=invalid']);
     expect($invalid->run())->toBe(1)
@@ -151,7 +151,7 @@ test('rejects invalid options and a file blocking the destination', function ():
         ->and($this->project->process([
             ...$this->sync, '--presets=laravel', '--target=blocking-file/guidelines', '--dry-run',
         ])->run())->toBe(1)
-        ->and(file_get_contents("$root/blocking-file"))->toBe('custom')
+        ->and($this->project->files->get("$root/blocking-file"))->toBe('custom')
         ->and("$root/.ai")->not->toBeDirectory();
 
 });
@@ -170,11 +170,11 @@ test('syncs files without invoking an available Artisan or Sail executable', fun
 
 test('publishes the same files in a project with custom Docker configuration', function (): void {
     $root = $this->project->path;
-    file_put_contents("$root/compose.yaml", "services:\n  custom-php:\n    build: .\n");
-    file_put_contents("$root/Dockerfile", "FROM scratch\n");
-    file_put_contents("$root/artisan", '<?php file_put_contents(__DIR__ . "/artisan-called", "yes"); exit(17);');
+    $this->project->files->put("$root/compose.yaml", "services:\n  custom-php:\n    build: .\n");
+    $this->project->files->put("$root/Dockerfile", "FROM scratch\n");
+    $this->project->files->put("$root/artisan", '<?php file_put_contents(__DIR__ . "/artisan-called", "yes"); exit(17);');
     foreach (['docker', 'docker-compose'] as $command) {
-        file_put_contents("$root/$command", "#!/bin/sh\nprintf yes > docker-called\nexit 19\n");
+        $this->project->files->put("$root/$command", "#!/bin/sh\nprintf yes > docker-called\nexit 19\n");
         chmod("$root/$command", 0755);
     }
 
@@ -183,8 +183,8 @@ test('publishes the same files in a project with custom Docker configuration', f
         ['PATH' => $root . PATH_SEPARATOR . getenv('PATH')],
     )->mustRun();
 
-    expect(file_get_contents("$root/.ai/guidelines/10-laravel.md"))
-        ->toBe(file_get_contents(ProjectFixture::REPOSITORY . '/resources/guidelines/laravel/core.md'))
+    expect($this->project->files->get("$root/.ai/guidelines/10-laravel.md"))
+        ->toBe($this->project->files->get(ProjectFixture::REPOSITORY . '/resources/guidelines/laravel/core.md'))
         ->and("$root/artisan-called")->not->toBeFile()
         ->and("$root/docker-called")->not->toBeFile();
 });
@@ -200,36 +200,48 @@ test('reads existing settings with a version key and omits the key when saving',
 
     $this->project->process([...$this->sync, '--write-config'])->mustRun();
 
-    $saved = json_decode(file_get_contents("$root/.pfm-guidelines.json"), true, flags: JSON_THROW_ON_ERROR);
+    $saved = $this->project->files->json(path: "$root/.pfm-guidelines.json", flags: JSON_THROW_ON_ERROR);
     expect($saved)->not->toHaveKey('version')
         ->toMatchArray(['presets' => ['laravel'], 'skills' => false, 'target' => 'saved-rules'])
         ->and("$root/saved-rules/10-laravel.md")->toBeFile()
         ->and("$root/.ai/skills")->not->toBeDirectory();
 });
 
-test('keeps a legacy config readable and requires explicit saving after a failed sync', function (): void {
+test('uses the old config filename only when explicitly selected and leaves it intact', function (): void {
     $root = $this->project->path;
     $this->project->writeJson('.pepper-guidelines.json', ['presets' => ['nuxt-ui'], 'target' => 'legacy']);
-    $this->project->process([...$this->sync, '--skills=false'])->mustRun();
-    expect("$root/legacy/11-nuxt-ui.md")->toBeFile();
+    $path = "$root/.pepper-guidelines.json";
+    $original = $this->project->files->get($path);
 
+    expect($this->project->process([...$this->sync, '--skills=false'])->run())->toBe(1)
+        ->and("$root/legacy")->not->toBeDirectory()
+        ->and("$root/.pfm-guidelines.json")->not->toBeFile();
+
+    $this->project->process([...$this->sync, '--config=.pepper-guidelines.json', '--skills=false'])->mustRun();
+
+    expect("$root/legacy/11-nuxt-ui.md")->toBeFile()
+        ->and($this->project->files->get($path))->toBe($original);
+});
+
+test('preserves explicit config until requested to save and allows retry after a failed sync', function (): void {
+    $root = $this->project->path;
     $this->project->writeJson('.pfm-guidelines.json', ['presets' => ['laravel'], 'target' => 'default-rules']);
-    $default = file_get_contents("$root/.pfm-guidelines.json");
+    $default = $this->project->files->get("$root/.pfm-guidelines.json");
     $this->project->writeJson('custom.json', ['presets' => ['nuxt-ui'], 'target' => 'unused']);
-    $original = file_get_contents("$root/custom.json");
+    $original = $this->project->files->get("$root/custom.json");
     $this->project->files->ensureDirectoryExists("$root/protected");
     symlink("$root/protected", "$root/blocked");
 
     $retry = [...$this->sync, '--config=custom.json', '--presets=laravel', '--skills=false', '--target=blocked/rules'];
     expect($this->project->process($retry)->run())->toBe(1)
-        ->and(file_get_contents("$root/custom.json"))->toBe($original)
+        ->and($this->project->files->get("$root/custom.json"))->toBe($original)
         ->and($this->project->process([...$retry, '--write-config'])->run())->toBe(1)
         ->and("$root/protected/rules")->not->toBeDirectory()
-        ->and(json_decode(file_get_contents("$root/custom.json"), true, flags: JSON_THROW_ON_ERROR))
+        ->and($this->project->files->json(path: "$root/custom.json", flags: JSON_THROW_ON_ERROR))
         ->toMatchArray(['target' => 'blocked/rules', 'presets' => ['laravel'], 'skills' => false])
-        ->and(file_get_contents("$root/.pfm-guidelines.json"))->toBe($default);
+        ->and($this->project->files->get("$root/.pfm-guidelines.json"))->toBe($default)
+        ->and($this->project->files->delete("$root/blocked"))->toBeTrue();
 
-    unlink("$root/blocked");
     $this->project->process([...$this->sync, '--config=custom.json'])->mustRun();
     expect("$root/blocked/rules/10-laravel.md")->toBeFile();
 });

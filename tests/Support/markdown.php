@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use Illuminate\Filesystem\Filesystem;
 use Symfony\Component\Yaml\Yaml;
 
 /** @return array{name: string, description: string} */
@@ -20,9 +21,9 @@ function skillMetadata(string $markdown): array
     return $metadata;
 }
 
-function expectMarkdownLinks(string $path): void
+function expectMarkdownLinks(Filesystem $files, string $path): void
 {
-    $markdown = file_get_contents($path);
+    $markdown = $files->get($path);
     preg_match_all('~\]\(([^ )]+\.md)(?:#([^ )]+))?\)~', $markdown, $links, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
 
     foreach ($links as [, $file, $anchor]) {
@@ -33,7 +34,7 @@ function expectMarkdownLinks(string $path): void
         $target = dirname($path) . '/' . rawurldecode($file);
         expect($target)->toBeFile("$path links to $file");
         if ($anchor !== null) {
-            preg_match_all('/^#{1,6}\h+(.+)$/m', file_get_contents($target), $headings);
+            preg_match_all('/^#{1,6}\h+(.+)$/m', $files->get($target), $headings);
             $anchors = array_map(
                 static fn(string $title): string => str_replace(' ', '-', preg_replace('/[^\pL\pN _-]/u', '', mb_strtolower(trim($title)))),
                 $headings[1],

@@ -29,7 +29,7 @@ final class ProjectFixture
         $this->originalDirectory = getcwd();
         $this->path = realpath(sys_get_temp_dir()) . '/pfm-guidelines-' . bin2hex(random_bytes(12));
         $this->files = new Filesystem();
-        if (!mkdir($this->path, 0700)) {
+        if (!$this->files->makeDirectory($this->path, 0700)) {
             throw new \RuntimeException("Cannot create fixture at {$this->path}");
         }
     }

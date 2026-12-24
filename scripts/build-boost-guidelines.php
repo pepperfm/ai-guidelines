@@ -3,6 +3,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Filesystem\FileNotFoundException;
+use Illuminate\Filesystem\Filesystem;
 use Laravel\Prompts\Prompt;
 use Symfony\Component\Console\Output\ConsoleOutput;
 
@@ -40,10 +42,12 @@ require __DIR__ . '/../vendor/autoload.php';
 
 final class BuildBoostGuidelines
 {
+    private readonly Filesystem $files;
     private readonly bool $interactive;
 
     public function __construct(private readonly array $argv)
     {
+        $this->files = new Filesystem();
         $this->interactive = !in_array('--no-interaction', $argv, true) && stream_isatty(STDIN) && stream_isatty(STDOUT);
     }
 
@@ -56,10 +60,10 @@ final class BuildBoostGuidelines
             $out = $this->path($opts['out'] ?? null, dirname(__DIR__) . '/resources/boost/guidelines/core.blade.php');
             $index = $this->path($opts['index'] ?? null, "$src/_index.txt");
 
-            if (!is_dir($src)) {
+            if (!$this->files->isDirectory($src)) {
                 throw new RuntimeException("Source directory not found: $src");
             }
-            if (isset($opts['index']) && !is_file($index)) {
+            if (isset($opts['index']) && !$this->files->isFile($index)) {
                 throw new RuntimeException("Source index not found: $index");
             }
 
@@ -68,7 +72,11 @@ final class BuildBoostGuidelines
                 throw new RuntimeException("No Markdown sources found in $src");
             }
             $compiled = $this->compile($src, $sources);
-            $existing = is_file($out) ? @file_get_contents($out) : null;
+            try {
+                $existing = $this->files->isFile($out) ? @$this->files->get($out) : null;
+            } catch (FileNotFoundException) {
+                $existing = false;
+            }
             if ($existing === false) {
                 throw new RuntimeException("Cannot read output: $out");
             }
@@ -95,13 +103,17 @@ final class BuildBoostGuidelines
         }
 
         $outDir = dirname($out);
-        if (!is_dir($outDir) && !@mkdir($outDir, 0777, true) && !is_dir($outDir)) {
+        if (
+            !$this->files->isDirectory($outDir)
+            && !$this->files->makeDirectory(path: $outDir, mode: 0777, recursive: true, force: true)
+            && !$this->files->isDirectory($outDir)
+        ) {
             $this->report("Cannot create output directory: $outDir", failure: true);
 
             return 2;
         }
 
-        if (@file_put_contents($out, $compiled) !== strlen($compiled)) {
+        if (@$this->files->put($out, $compiled) !== strlen($compiled)) {
             $this->report("Cannot write output: $out", failure: true);
 
             return 2;
@@ -183,7 +195,11 @@ final class BuildBoostGuidelines
 
         foreach ($mdFiles as $relPath) {
             $path = "$src/$relPath";
-            $content = is_file($path) ? @file_get_contents($path) : false;
+            try {
+                $content = @$this->files->get($path);
+            } catch (FileNotFoundException) {
+                $content = false;
+            }
             if ($content === false) {
                 throw new RuntimeException("Cannot read source: $path");
             }
@@ -236,18 +252,19 @@ final class BuildBoostGuidelines
      */
     private function resolveMarkdownFiles(string $src, string $indexFile): array
     {
-        if (is_file($indexFile)) {
+        if ($this->files->isFile($indexFile)) {
             return $this->readIndex($indexFile);
         }
 
         $paths = [];
+        // Keep hidden Markdown and skip traversal through directory symlinks.
         $files = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($src, FilesystemIterator::SKIP_DOTS)
         );
 
         foreach ($files as $file) {
             $name = strtolower($file->getFilename());
-            if (!$file->isFile() || !str_ends_with($name, '.md') || $name === 'readme.md') {
+            if ($name === 'readme.md' || !$file->isFile() || !str_ends_with($name, '.md')) {
                 continue;
             }
 
