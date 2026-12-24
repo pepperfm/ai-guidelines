@@ -6,6 +6,8 @@
 
 For Boost, use package discovery and the project's standard `boost:update` command. For tools that read local `.ai/` files, use `pfm-guidelines sync`. Before combining the two, review which guideline and skill directories each agent reads. A local `.ai/skills` entry can take precedence over a package skill with the same ID. On the tested Boost versions, the exclusion list filters package entries before local skills are added.
 
+The CLI option `--boost-update` has been removed. Run any needed Boost update as a separate command using the project's existing runner.
+
 ## Local rules and overrides
 
 - Use the installed Boost version's package selection during `boost:install` or `boost:update`. Decline the package for a project that does not want its guidance. For an already selected package, inspect the supported selection flow before updating.
@@ -41,10 +43,12 @@ vendor/bin/pfm-guidelines sync --no-interaction --presets=laravel --dry-run
 
 Use the project's stored presets and paths when they differ from the example. For a direct earlier package link under `resources/boost/guidelines`, CLI can repair the known broken guideline target. Other existing destinations are preserved by default. If a copy differs from the package, compare and merge the changes or replace only the files you have verified. `--force` overwrites existing file destinations in the selected sync scope, so check that scope before using it. Directory symlinks in a publish path are rejected. Use physical paths for custom absolute targets.
 
-Sync may write `.pfm-guidelines.json` before it installs files when `--write-config` is specified. After a failure, inspect the saved configuration, resolve the reported path and rerun. In dry-run the CLI previews writes and skips `boost:update`.
+Sync may write `.pfm-guidelines.json` before it installs files when `--write-config` is specified. After a failure, inspect the saved configuration, resolve the reported path and rerun. Dry-run previews writes without changing files.
+
+The CLI prefers `.pfm-guidelines.json` and still reads `.pepper-guidelines.json` when the current filename is absent. Existing settings with a `version` key work as before. Saving drops that unused key.
 
 ## Verify the result
 
 Review the generated `AGENTS.md`, applicable project rule index, installed skill IDs and references. Load the commands, PHP style and queues skills from the paths your agent will use. For Nuxt projects, check that the shared Nuxt section appears once. Compare affected tests, lint and project quality checks before removing any local guidance.
 
-For changes in the ai-guidelines source checkout, run `composer test` with the development dependencies installed under PHP 8.6. Pest checks CLI and Boost delivery in temporary projects. Use `composer check-guidelines` to validate the generated artifact without writing.
+For changes in the ai-guidelines source checkout, run `composer test` with the development dependencies installed under PHP 8.6. Pest checks CLI and Boost delivery in temporary projects. Use `composer check-guidelines` to validate the generated artifact without writing. With Pun installed, check the package's PHP code with `pun format --test` and `pun lint`.

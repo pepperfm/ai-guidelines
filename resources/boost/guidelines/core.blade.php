@@ -1,7 +1,7 @@
 {{-- AUTO-GENERATED FILE. DO NOT EDIT DIRECTLY. --}}
 {{-- This file is generated from markdown sources in resources/guidelines/**/*.md --}}
 {{-- Run: php scripts/build-boost-guidelines.php --}}
-{{-- Checksum: 35fc29408abe0ceaba77698cdf5e139c1a2b77d2 --}}
+{{-- Checksum: ac492d40ef8ad6f43daf37d835778377e6004706 --}}
 @verbatim
 <!-- BEGIN: _core/core.md -->
 
@@ -33,7 +33,7 @@
 
 <!-- END: laravel/core.md -->
 @endverbatim
-@if(isset($assist) && $assist->hasPackage('pepperfm/macros-for-laravel'))
+@if($assist->hasPackage('pepperfm/macros-for-laravel'))
 @verbatim
 
 ---
@@ -47,7 +47,7 @@
 <!-- END: laravel/macros.md -->
 @endverbatim
 @endif
-@if(! isset($assist) || ! method_exists($assist, 'hasPackage') || $assist->hasPackage('@nuxt/ui'))
+@if($assist->hasPackage('@nuxt/ui'))
 @verbatim
 
 ---

@@ -13,7 +13,7 @@ afterEach(function (): void {
     $this->project->cleanup();
 });
 
-it('ships one generated artifact and checks it without writing', function (): void {
+test('ships one generated artifact and checks it without writing', function (): void {
     $directory = ProjectFixture::REPOSITORY . '/resources/boost/guidelines';
     $shipped = "$directory/core.blade.php";
     expect(glob("$directory/*"))->toBe([$shipped]);
@@ -24,7 +24,7 @@ it('ships one generated artifact and checks it without writing', function (): vo
     expect(file_get_contents($shipped))->toBe($content);
 });
 
-it('builds deterministically from the authored sources', function (): void {
+test('builds deterministically from the authored sources', function (): void {
     $out = $this->project->path . '/core.blade.php';
     $command = [...$this->builder, "--out=$out"];
     $this->project->process($command)->mustRun();
@@ -35,7 +35,7 @@ it('builds deterministically from the authored sources', function (): void {
         ->toBe(file_get_contents(ProjectFixture::REPOSITORY . '/resources/boost/guidelines/core.blade.php'));
 });
 
-it('discovers Markdown in order when no explicit index is supplied', function (): void {
+test('discovers Markdown in order when no explicit index is supplied', function (): void {
     $root = $this->project->path;
     foreach (['laravel/more.md', '_core/core.md', 'laravel/core.md', 'laravel/README.md'] as $file) {
         $this->project->files->ensureDirectoryExists(dirname("$root/$file"));
@@ -49,7 +49,7 @@ it('discovers Markdown in order when no explicit index is supplied', function ()
     expect($matches[1])->toBe(['_core/core.md', 'laravel/core.md', 'laravel/more.md']);
 });
 
-it('reports a stale artifact on stderr and previews a build without writing', function (): void {
+test('reports a stale artifact on stderr and previews a build without writing', function (): void {
     $out = $this->project->path . '/core.blade.php';
     $command = [...$this->builder, "--out=$out"];
     $check = $this->project->process([...$command, '--check', '--no-interaction']);
@@ -65,7 +65,7 @@ it('reports a stale artifact on stderr and previews a build without writing', fu
         ->and(file_get_contents($out))->toBe('old content');
 });
 
-it('refuses invalid sources without replacing an existing artifact', function (string $index, string $source, string $error): void {
+test('refuses invalid sources without replacing an existing artifact', function (string $index, string $source, string $error): void {
     $path = $this->project->path;
     file_put_contents("$path/_index.txt", $index);
     file_put_contents("$path/source.md", $source);

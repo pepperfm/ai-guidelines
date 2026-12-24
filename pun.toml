@@ -1,0 +1,13 @@
+[files]
+paths = ["src", "scripts", "tests", "bin"]
+exclude = ["vendor", "resources", "tmp", "temp", "tests/Fixtures"]
+
+[format]
+preset = "psr12"
+
+[format.rules]
+"functions/declaration" = { closure-fn-spacing = "none" }
+"imports/ordered" = { sort = "none" }
+
+[lint]
+preset = "essential"

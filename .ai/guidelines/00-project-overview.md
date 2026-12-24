@@ -36,3 +36,5 @@ composer check-guidelines
 ```
 
 Boost integration uses the root dev packages and temporary Composer fixtures. Run `composer build-guidelines` after changing an authored guideline.
+
+With Pun installed, run `pun format --test` and `pun lint` for this checkout's PHP code. Projects that use the package keep their own commands and runner.

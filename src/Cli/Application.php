@@ -197,7 +197,7 @@ final class Application
             info(($opts['dry_run'] ?? false ? 'Конфиг будет записан' : 'Конфиг сохранён') . ": $configPath");
         }
 
-        return self::doSync($projectRoot, $configPath, $config, $opts);
+        return self::doSync($projectRoot, $config, $opts);
     }
 
     /**
@@ -296,19 +296,19 @@ final class Application
             }
         }
 
-        return self::doSync($projectRoot, $configPath, $config, $opts);
+        return self::doSync($projectRoot, $config, $opts);
     }
 
     /**
      * @param array<string, mixed> $opts
      */
-    private static function doSync(string $projectRoot, string $configPath, Config $config, array $opts): int
+    private static function doSync(string $projectRoot, Config $config, array $opts): int
     {
         $force = (bool) ($opts['force'] ?? false);
         $dryRun = (bool) ($opts['dry_run'] ?? false);
 
         note('Выбранные пресеты: ' . implode(', ', $config->presets));
-        note('Layout: ' . $config->layout . ' | Mode: ' . $config->mode . ' | Target: ' . $config->target . ' | Skills: ' . ($config->skills ? 'on' : 'off') . ' | Skills target: ' . $config->skillsTarget);
+        note("Layout: $config->layout | Mode: $config->mode | Target: $config->target | Skills: " . ($config->skills ? 'on' : 'off') . " | Skills target: $config->skillsTarget");
 
         $installer = new Installer(
             projectRoot: $projectRoot,
@@ -335,27 +335,12 @@ final class Application
             outro('Готово, но есть ошибки. Исправь и запусти sync ещё раз.');
             return 1;
         }
-
-        $artisan = $projectRoot . DIRECTORY_SEPARATOR . 'artisan';
-        $boostUpdate = (bool) ($opts['boost_update'] ?? false);
-
-        if ($dryRun && $boostUpdate) {
-            info('[dry-run] skip boost:update');
-        } elseif ($boostUpdate) {
-            if (!is_file($artisan)) {
-                warning('Флаг --boost-update проигнорирован: файл artisan не найден.');
-            } else {
-                $boostUpdateExitCode = self::runBoostUpdate($projectRoot, $artisan, (bool) ($opts['no_interaction'] ?? false));
-                if ($boostUpdateExitCode !== 0) {
-                    outro('Готово, но boost:update завершился с ошибкой.');
-                    return 1;
-                }
-            }
-        } elseif (!$dryRun && is_file($artisan)) {
-            warning('Не забудьте запустить php artisan boost:update');
+        if (!$dryRun && is_file("$projectRoot/artisan")) {
+            note('Если проект использует Boost, обновите его штатной командой проекта.');
         }
 
         outro('Готово.');
+
         return 0;
     }
 
@@ -397,13 +382,11 @@ Options (init/sync):
   --force
   --dry-run
   --no-interaction
-  --boost-update                           запустить "php artisan boost:update" после sync (если найден artisan)
   -V, --version                            показать версию CLI
 
 Examples:
   php vendor/bin/pfm-guidelines init
   php vendor/bin/pfm-guidelines sync
-  php vendor/bin/pfm-guidelines sync --boost-update
   php vendor/bin/pfm-guidelines sync --no-interaction --layout=flat-numbered --mode=copy --presets=laravel,nuxt-ui --write-config
 
 TXT;
@@ -432,7 +415,7 @@ TXT;
             }
             if (str_starts_with($arg, '--')) {
                 $k = substr($arg, 2);
-                if (in_array($k, ['force', 'dry-run', 'no-interaction', 'help', 'write-config', 'boost-update'], true)) {
+                if (in_array($k, ['force', 'dry-run', 'no-interaction', 'help', 'write-config'], true)) {
                     $opts[str_replace('-', '_', $k)] = true;
                     continue;
                 }
@@ -562,7 +545,7 @@ TXT;
         $presets = [];
 
         if (isset($opts['presets'])) {
-            $presets = array_merge($presets, array_filter(array_map('trim', explode(',', (string) $opts['presets']))));
+            $presets = array_map(trim(...), explode(',', (string) $opts['presets']));
         }
         if (isset($opts['preset']) && is_array($opts['preset'])) {
             foreach ($opts['preset'] as $p) {
@@ -644,29 +627,4 @@ TXT;
         return @file_put_contents($path, $json) !== false;
     }
 
-    private static function runBoostUpdate(string $projectRoot, string $artisan, bool $noInteraction): int
-    {
-        $sail = "$projectRoot/vendor/bin/sail";
-        $command = is_file($sail) && is_executable($sail)
-            ? [$sail, 'artisan', 'boost:update']
-            : [PHP_BINARY, $artisan, 'boost:update'];
-        if ($noInteraction) {
-            $command[] = '--no-interaction';
-        }
-
-        // The CLI has no dev dependencies at runtime. Inherit the terminal streams for Artisan.
-        $process = @proc_open($command, [STDIN, STDOUT, STDERR], $pipes, $projectRoot);
-        if (!is_resource($process)) {
-            error('Не удалось запустить boost:update.');
-
-            return 1;
-        }
-
-        $exitCode = proc_close($process);
-        if ($exitCode !== 0) {
-            warning("boost:update завершился с кодом $exitCode");
-        }
-
-        return $exitCode;
-    }
 }

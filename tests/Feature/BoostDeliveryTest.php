@@ -25,7 +25,7 @@ afterEach(function (): void {
     $this->project->cleanup();
 });
 
-it('publishes the shared skills for Codex without optional guidance or SDKs', function (): void {
+test('publishes the shared skills for Codex without optional guidance or SDKs', function (): void {
     $this->project->installPackages([]);
     $app = $this->project->bootBoost();
     $composer = $app->make(GuidelineComposer::class)->config($this->selection);
@@ -33,13 +33,18 @@ it('publishes the shared skills for Codex without optional guidance or SDKs', fu
 
     expect(substr_count($rendered, '<!-- BEGIN: _core/core.md -->'))->toBe(1)
         ->and(substr_count($rendered, '<!-- BEGIN: laravel/core.md -->'))->toBe(1)
-        ->and($rendered)->not->toContain('nuxt-ui/core.md', 'laravel/macros.md', 'laravel-array-macros', '@verbatim',
-            '@endif')
+        ->and($rendered)->not->toContain(
+            'nuxt-ui/core.md',
+            'laravel/macros.md',
+            'laravel-array-macros',
+            '@verbatim',
+            '@endif'
+        )
         ->and($app->make(RenderFailures::class)->paths())->toBeEmpty();
 
     $skills = new SkillComposer($app->make(ProjectManager::class), $this->selection)->skills();
     expect($skills->keys()->all())->not->toContain('spatie-laravel-data', 'laravel-data-development', 'laravel-array-macros', 'ssd-for-laravel');
-    $shared = $skills->filter(static fn ($skill): bool => $skill->package === 'pepperfm/ai-guidelines');
+    $shared = $skills->filter(static fn($skill): bool => $skill->package === 'pepperfm/ai-guidelines');
     expect($shared->keys()->all())->toEqualCanonicalizing([
         'laravel-php-style', 'laravel-sail-and-tests', 'laravel-queues'
     ])
@@ -67,7 +72,7 @@ it('publishes the shared skills for Codex without optional guidance or SDKs', fu
         ->not->toHaveKey('pepperfm/ai-guidelines/core');
 });
 
-it('renders optional routing and publishes the distinct Spatie skills when available', function (): void {
+test('renders optional routing and publishes the distinct Spatie skills when available', function (): void {
     $this->project->installPackages([
         'spatie/laravel-data' => '*',
         'pepperfm/ssd-for-laravel' => '*',
@@ -108,7 +113,7 @@ it('renders optional routing and publishes the distinct Spatie skills when avail
         ->and($app->make(SkillParseFailures::class)->all())->toBeEmpty();
 });
 
-it('reports a broken Blade guideline and still renders healthy guidance', function (): void {
+test('reports a broken Blade guideline and still renders healthy guidance', function (): void {
     $this->project->installPackages([]);
     $path = $this->project->path . '/.ai/guidelines';
     $this->project->files->ensureDirectoryExists($path);

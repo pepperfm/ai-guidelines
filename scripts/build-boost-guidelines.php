@@ -175,8 +175,8 @@ final class BuildBoostGuidelines
     {
         $chunks = [];
         $conditions = [
-            'laravel/macros.md' => 'isset($assist) && $assist->hasPackage(\'pepperfm/macros-for-laravel\')',
-            'nuxt-ui/core.md' => '! isset($assist) || ! method_exists($assist, \'hasPackage\') || $assist->hasPackage(\'@nuxt/ui\')',
+            'laravel/macros.md' => '$assist->hasPackage(\'pepperfm/macros-for-laravel\')',
+            'nuxt-ui/core.md' => '$assist->hasPackage(\'@nuxt/ui\')',
         ];
         $previousConditions = [];
         $hasUnconditionalSource = false;
@@ -261,7 +261,7 @@ final class BuildBoostGuidelines
 
             return [$folder !== '_core', $folder, $name !== 'core.md', $name, $path];
         };
-        usort($paths, static fn (string $left, string $right): int => $sortKey($left) <=> $sortKey($right));
+        usort($paths, static fn(string $left, string $right): int => $sortKey($left) <=> $sortKey($right));
 
         return $paths;
     }

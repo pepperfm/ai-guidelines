@@ -35,7 +35,7 @@ function expectMarkdownLinks(string $path): void
         if ($anchor !== null) {
             preg_match_all('/^#{1,6}\h+(.+)$/m', file_get_contents($target), $headings);
             $anchors = array_map(
-                static fn (string $title): string => str_replace(' ', '-', preg_replace('/[^\pL\pN _-]/u', '', mb_strtolower(trim($title)))),
+                static fn(string $title): string => str_replace(' ', '-', preg_replace('/[^\pL\pN _-]/u', '', mb_strtolower(trim($title)))),
                 $headings[1],
             );
             expect($anchors)->toContain(rawurldecode($anchor));

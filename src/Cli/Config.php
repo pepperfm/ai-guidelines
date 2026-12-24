@@ -6,8 +6,6 @@ namespace PepperFM\AiGuidelines\Cli;
 
 final class Config
 {
-    public const int VERSION = 4;
-
     public function __construct(
         public string $mode = 'symlink', // symlink|copy
         public string $layout = 'flat-numbered', // flat-numbered|folders
@@ -25,7 +23,6 @@ final class Config
     public function toArray(): array
     {
         return [
-            'version' => self::VERSION,
             'mode' => $this->mode,
             'layout' => $this->layout,
             'target' => $this->target,

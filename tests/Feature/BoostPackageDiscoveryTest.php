@@ -29,7 +29,7 @@ dataset('published SDK skills', [
     'SSD' => ['pepperfm/ssd-for-laravel', 'ssd-for-laravel'],
 ]);
 
-it('keeps installed transitive SDK skills out of discovery and publication', function (string $package, string $id): void {
+test('keeps installed transitive SDK skills out of discovery and publication', function (string $package, string $id): void {
     $this->project->installPackages([], transitive: [$package => '*']);
     $source = "{$this->project->path}/vendor/$package/resources/boost/skills/$id/SKILL.md";
     expect($source)->toBeFile("Expected the real transitive dependency $package and its skill");
@@ -42,7 +42,7 @@ it('keeps installed transitive SDK skills out of discovery and publication', fun
         ->and(new SkillComposer($project, $this->selection)->skills()->all())->not->toHaveKey($id);
 })->with('published SDK skills');
 
-it('publishes an opted-in SDK skill once, including its references, and honors local overrides', function (string $package, string $id): void {
+test('publishes an opted-in SDK skill once, including its references, and honors local overrides', function (string $package, string $id): void {
     $this->project->installPackages([$package => '*']);
     $app = $this->project->bootBoost();
     $project = $app->make(ProjectManager::class);

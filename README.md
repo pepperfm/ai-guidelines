@@ -10,12 +10,7 @@ The package has three parts.
 
 ## Recommended usage with Laravel Boost
 
-For a Laravel project that already uses Boost, installing the package is enough for shared package guidance:
-
-```bash
-composer require --dev pepperfm/ai-guidelines
-php artisan boost:update
-```
+For a Laravel project that already uses Boost, add `pepperfm/ai-guidelines` as a dev dependency through the project's Composer workflow. Then run the project's usual command for `boost:update` as a separate step.
 
 Select `pepperfm/ai-guidelines` in Boost if the project wants the shared package. The project can decline it, exclude supported package IDs or provide a local skill. For a Boost project, publish CLI copies only for a separate tool that needs them. See the [upgrade and override guide](docs/upgrade.md#local-rules-and-overrides).
 
@@ -23,7 +18,7 @@ In projects with `pepperfm/macros-for-laravel`, Boost renders the shared Macros 
 
 ## Optional CLI
 
-`pfm-guidelines` is kept for projects/tools that need physical guideline files in `.ai/guidelines` (symlink or copy mode).
+`pfm-guidelines` publishes local guideline and skill files in symlink or copy mode. Run it in the project's chosen environment. If the project uses Boost, update Boost separately through its existing workflow.
 
 ```bash
 vendor/bin/pfm-guidelines
@@ -44,7 +39,7 @@ vendor/bin/pfm-guidelines sync --no-interaction --mode=symlink --presets=laravel
 
 The Laravel CLI preset publishes `laravel-php-style`, `laravel-sail-and-tests` and `laravel-queues`. The `spatie-laravel-data` preferences skill is published through Boost only when Spatie Data is installed; select Spatie’s own `laravel-data-development` via Boost for library API guidance. `ssd-for-laravel` supplies its own skill. Existing project conventions and DTO contracts guide the choice of implementation.
 
-Boost includes the Nuxt UI guideline when its package scan sees `@nuxt/ui`. If its renderer lacks the package query, the guideline describes its own applicability. The CLI includes it when the `nuxt-ui` preset is selected. Use Nuxt UI MCP or matching official documentation for component APIs.
+Boost includes the Nuxt UI guideline when its package scan sees `@nuxt/ui`. The CLI includes it when the `nuxt-ui` preset is selected. Use Nuxt UI MCP or matching official documentation for component APIs.
 
 ## Source layout
 
@@ -91,7 +86,6 @@ Common options include the following.
 - `--force`
 - `--dry-run`
 - `--no-interaction`
-- `--boost-update`
 
 Configuration is stored in `.pfm-guidelines.json` when requested.
 
@@ -106,6 +100,17 @@ composer test -- --filter=BoostPackageDiscoveryTest
 ```
 
 Pest runs source, generator and CLI checks plus real Boost discovery and delivery. The suite uses this checkout's dev dependencies. Laravel and Boost provide the integration runtime, and the published Macros, SSD and Spatie Data packages supply the SDK skills tested by Composer fixtures. Each fixture installs locally from the root `vendor/` with network access, Composer plugins and scripts disabled. Installation of the development dependencies is the only setup step.
+
+For formatting and linting this checkout with an existing Pun installation, use the root `pun.toml`.
+
+```bash
+pun format --test
+pun lint
+pun format --test bin/pfm-guidelines
+pun lint bin/pfm-guidelines
+```
+
+Pun 0.4.7 accepts the extensionless CLI entrypoint when given its file path explicitly.
 
 | Documentation | Contents |
 |---|---|

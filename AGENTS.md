@@ -60,7 +60,7 @@ composer build-guidelines
 composer check-guidelines
 ```
 
-Use `composer test -- --filter=CliSyncTest` for focused CLI checks. Run `php -l` and Pun on modified PHP files. Boost fixtures use the installed dev packages in temporary projects.
+Use `composer test -- --filter=CliSyncTest` for focused CLI checks. Run `php -l` on modified PHP files. When Pun is installed, run `pun format --test` and `pun lint` with the root `pun.toml`. Run both commands with the explicit path `bin/pfm-guidelines` to check the extensionless entrypoint. Boost fixtures use the installed dev packages in temporary projects.
 
 ## Pull requests
 

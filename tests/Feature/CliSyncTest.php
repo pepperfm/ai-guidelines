@@ -17,7 +17,16 @@ afterEach(function (): void {
     $this->project->cleanup();
 });
 
-it('lists presets and initializes a Nuxt-only project without prompting', function (): void {
+function addArtisanAndSailProbes(ProjectFixture $project): void
+{
+    $root = $project->path;
+    file_put_contents("$root/artisan", '<?php file_put_contents(__DIR__ . "/artisan-called", "yes"); exit(17);');
+    $project->files->ensureDirectoryExists("$root/vendor/bin");
+    file_put_contents("$root/vendor/bin/sail", "#!/bin/sh\nprintf yes > sail-called\nexit 18\n");
+    chmod("$root/vendor/bin/sail", 0755);
+}
+
+test('lists presets and initializes a Nuxt-only project without prompting', function (): void {
     $list = $this->project->process([...$this->bin, 'list', '--no-interaction'])->mustRun();
     expect($list->getOutput())->toContain('laravel', 'nuxt-ui')->not->toContain("\033[");
 
@@ -30,7 +39,7 @@ it('lists presets and initializes a Nuxt-only project without prompting', functi
         ->and("$root/.pfm-guidelines.json")->not->toBeFile();
 });
 
-it('publishes the selected presets and preserves local edits on repeat sync', function (string $mode, string $layout, array $rules): void {
+test('publishes the selected presets and preserves local edits on repeat sync', function (string $mode, string $layout, array $rules): void {
     $root = $this->project->path;
     $command = [...$this->sync, '--presets=laravel,nuxt-ui', "--mode=$mode", "--layout=$layout"];
     $this->project->process($command)->mustRun();
@@ -73,7 +82,7 @@ it('publishes the selected presets and preserves local edits on repeat sync', fu
     ]],
 ]);
 
-it('preserves local Macros files and drops the obsolete setting when saving config', function (): void {
+test('preserves local Macros files and drops the obsolete setting when saving config', function (): void {
     $root = $this->project->path;
     $local = "$root/.ai/skills/laravel-array-macros";
     $this->project->files->ensureDirectoryExists("$local/references");
@@ -90,18 +99,19 @@ it('preserves local Macros files and drops the obsolete setting when saving conf
         ->not->toHaveKey('laravel_macros');
 });
 
-it('previews config, file and Boost operations without writing or starting Artisan', function (): void {
+test('previews sync without writing or starting project commands', function (): void {
     $root = $this->project->path;
-    file_put_contents("$root/artisan", '<?php file_put_contents(__DIR__ . "/artisan-called", "yes");');
+    addArtisanAndSailProbes($this->project);
 
-    $this->project->process([...$this->sync, '--presets=laravel', '--write-config', '--boost-update', '--dry-run'])->mustRun();
+    $this->project->process([...$this->sync, '--presets=laravel', '--write-config', '--dry-run'])->mustRun();
 
     expect("$root/.ai")->not->toBeDirectory()
         ->and("$root/.pfm-guidelines.json")->not->toBeFile()
-        ->and("$root/artisan-called")->not->toBeFile();
+        ->and("$root/artisan-called")->not->toBeFile()
+        ->and("$root/sail-called")->not->toBeFile();
 });
 
-it('repairs a known old package link and leaves a foreign dangling link intact', function (): void {
+test('repairs a known old package link and leaves a foreign dangling link intact', function (): void {
     $root = $this->project->path;
     $this->project->files->ensureDirectoryExists("$root/rules");
     $package = realpath(ProjectFixture::REPOSITORY);
@@ -114,7 +124,7 @@ it('repairs a known old package link and leaves a foreign dangling link intact',
         ->and(readlink("$root/rules/10-laravel.md"))->toBe('custom-rule.md');
 });
 
-it('limits force to selected files and never replaces an unowned destination directory', function (): void {
+test('limits force to selected files and never replaces an unowned destination directory', function (): void {
     $root = $this->project->path;
     $this->project->files->ensureDirectoryExists("$root/rules");
     $this->project->files->ensureDirectoryExists("$root/rules/01-core.md");
@@ -131,7 +141,7 @@ it('limits force to selected files and never replaces an unowned destination dir
 
 });
 
-it('rejects invalid options and a file blocking the destination', function (): void {
+test('rejects invalid options and a file blocking the destination', function (): void {
     $root = $this->project->path;
     file_put_contents("$root/blocking-file", 'custom');
 
@@ -146,26 +156,58 @@ it('rejects invalid options and a file blocking the destination', function (): v
 
 });
 
-it('preserves the full Boost error stream and propagates non-interactive mode', function (): void {
+test('syncs files without invoking an available Artisan or Sail executable', function (): void {
     $root = $this->project->path;
-    file_put_contents("$root/artisan", <<<'PHP'
-        <?php
-        if ($argv !== [__FILE__, 'boost:update', '--no-interaction']) {
-            exit(2);
-        }
-        fwrite(STDOUT, "Boost diagnostic output\n");
-        fwrite(STDERR, str_repeat("Detailed Boost error\n", 25));
-        exit(7);
-        PHP);
+    addArtisanAndSailProbes($this->project);
 
-    $update = $this->project->process([...$this->sync, '--presets=laravel', '--boost-update']);
+    $this->project->process([...$this->sync, '--presets=laravel', '--write-config'])->mustRun();
 
-    expect($update->run())->toBe(1)
-        ->and($update->getErrorOutput())->toBe(str_repeat("Detailed Boost error\n", 25))
-        ->and($update->getOutput())->toContain('Boost diagnostic output')->not->toContain("\033[");
+    expect("$root/.ai/guidelines/10-laravel.md")->toBeFile()
+        ->and("$root/.pfm-guidelines.json")->toBeFile()
+        ->and("$root/artisan-called")->not->toBeFile()
+        ->and("$root/sail-called")->not->toBeFile();
 });
 
-it('keeps a legacy config readable and requires explicit saving after a failed sync', function (): void {
+test('publishes the same files in a project with custom Docker configuration', function (): void {
+    $root = $this->project->path;
+    file_put_contents("$root/compose.yaml", "services:\n  custom-php:\n    build: .\n");
+    file_put_contents("$root/Dockerfile", "FROM scratch\n");
+    file_put_contents("$root/artisan", '<?php file_put_contents(__DIR__ . "/artisan-called", "yes"); exit(17);');
+    foreach (['docker', 'docker-compose'] as $command) {
+        file_put_contents("$root/$command", "#!/bin/sh\nprintf yes > docker-called\nexit 19\n");
+        chmod("$root/$command", 0755);
+    }
+
+    $this->project->process(
+        [...$this->sync, '--presets=laravel', '--mode=copy'],
+        ['PATH' => $root . PATH_SEPARATOR . getenv('PATH')],
+    )->mustRun();
+
+    expect(file_get_contents("$root/.ai/guidelines/10-laravel.md"))
+        ->toBe(file_get_contents(ProjectFixture::REPOSITORY . '/resources/guidelines/laravel/core.md'))
+        ->and("$root/artisan-called")->not->toBeFile()
+        ->and("$root/docker-called")->not->toBeFile();
+});
+
+test('reads existing settings with a version key and omits the key when saving', function (): void {
+    $root = $this->project->path;
+    $this->project->writeJson('.pfm-guidelines.json', [
+        'version' => 4,
+        'presets' => ['laravel'],
+        'skills' => false,
+        'target' => 'saved-rules',
+    ]);
+
+    $this->project->process([...$this->sync, '--write-config'])->mustRun();
+
+    $saved = json_decode(file_get_contents("$root/.pfm-guidelines.json"), true, flags: JSON_THROW_ON_ERROR);
+    expect($saved)->not->toHaveKey('version')
+        ->toMatchArray(['presets' => ['laravel'], 'skills' => false, 'target' => 'saved-rules'])
+        ->and("$root/saved-rules/10-laravel.md")->toBeFile()
+        ->and("$root/.ai/skills")->not->toBeDirectory();
+});
+
+test('keeps a legacy config readable and requires explicit saving after a failed sync', function (): void {
     $root = $this->project->path;
     $this->project->writeJson('.pepper-guidelines.json', ['presets' => ['nuxt-ui'], 'target' => 'legacy']);
     $this->project->process([...$this->sync, '--skills=false'])->mustRun();
@@ -192,7 +234,7 @@ it('keeps a legacy config readable and requires explicit saving after a failed s
     expect("$root/blocked/rules/10-laravel.md")->toBeFile();
 });
 
-it('refuses to write into a symlinked skill directory even in force mode', function (): void {
+test('refuses to write into a symlinked skill directory even in force mode', function (): void {
     $root = $this->project->path;
     $this->project->files->ensureDirectoryExists("$root/foreign");
     $this->project->files->ensureDirectoryExists("$root/skills");
